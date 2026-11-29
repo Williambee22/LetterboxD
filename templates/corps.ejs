@@ -670,7 +670,6 @@
     }
 
   </style>
-<link rel="stylesheet" href="/static/pb-corps-layout.css?v=20261129-layout3">
 </head>
 
 <%
@@ -886,10 +885,11 @@
     </div>
   </header>
 
-  <main class="wrap pb-corps-page">
+  <main class="wrap">
     <a class="corpsBack" href="/shows">← Back to all shows</a>
 
-    <section class="corpsDetailPanel pb-corps-hero">
+    <section class="panel corpsDetailPanel">
+      <div class="corpsDetailInner">
         <div class="corpsLeft">
           <div class="corpsPosterColumn">
             <div class="corpsPoster">
@@ -925,8 +925,7 @@
             </div>
           </div>
         </div>
-    </section>
-    <section class="pb-corps-stat-section">
+
         <div class="corpsTopRight">
           <div class="panel corpsStatsPanel">
             <div class="corpsStatsLabel">Corps History</div>
@@ -970,13 +969,7 @@
             </div>
           </div>
         </div>
-    </section>
-
-    <section class="pb-corps-history" aria-labelledby="pb-history-title">
-      <div class="pb-history-heading"><div><h2 id="pb-history-title">Historical progression</h2><p class="muted">Competitive history and community ratings by season.</p></div><label>Metric <select id="pb-history-metric"><option value="score">Final score</option><option value="placement">Placement</option><option value="rating">Community rating</option></select></label></div>
-      <div id="pb-history-chart" class="pb-history-chart" role="img" aria-label="Historical progression chart"></div>
-      <p class="muted small" id="pb-history-note">Scores and placements use cached historical records; gaps are not estimated. Rounds may differ.</p>
-      <script type="application/json" id="pb-history-data"><%- JSON.stringify(safeRows.map(r=>({year:Number(r.year),id:Number(r.id),title:String(r.title||""),score:r.pb_history_score??null,placement:r.placement??null,rating:Number(r.cnt)>0?Number(r.avg_rating):null,round:r.pb_history_round||null}))).replace(/</g,"\\u003c") %></script>
+      </div>
     </section>
 
     <div class="corpsShowsHeader">
@@ -998,7 +991,7 @@
     </div>
 
     <% if (safeRows.length > 0) { %>
-      <div class="postergrid pb-large-poster-grid" id="corpsShowsGrid">
+      <div class="postergrid" id="corpsShowsGrid">
         <% for (const row of safeRows) {
              const poster = row?.poster_url || POSTER_FALLBACK;
              const avg =
@@ -1322,6 +1315,5 @@
     })();
   </script>
 
-<script defer src="/static/pb-corps-history.js?v=20261129-layout3"></script>
 </body>
 </html>
