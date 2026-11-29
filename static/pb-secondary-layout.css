@@ -1,0 +1,119 @@
+/* Secondary pages: distinct page-specific layout rules. No global poster overrides. */
+body.app main[data-pb-layout]{width:min(1640px,calc(100% - 96px));max-width:none;margin-left:auto;margin-right:auto;box-sizing:border-box;padding-bottom:56px}
+main[data-pb-layout] h1{font-size:clamp(30px,4vw,48px);line-height:1.15;letter-spacing:-.025em;overflow-wrap:anywhere}
+/* Profiles: a separate full-width poster showcase. */
+main[data-pb-layout="profile"] .profile_hero{margin:28px 0 0;border-radius:4px;border:1px solid #292929;overflow:visible}
+main[data-pb-layout="profile"] .profile_hero_inner{padding:36px!important;min-height:230px}
+main[data-pb-layout="profile"] .profile_hero_inner>.row.gap{gap:30px;align-items:center;flex-wrap:wrap}
+main[data-pb-layout="profile"] .profile_hero_content{display:flex!important;flex:1;min-width:0;width:auto!important;align-items:center;gap:30px;flex-wrap:wrap}
+main[data-pb-layout="profile"] .profile_hero_content h1{font-size:clamp(30px,4vw,48px);margin:8px 0 12px}
+main[data-pb-layout="profile"] .profile_hero_content .profile_bio{font-size:16px;line-height:1.65}
+main[data-pb-layout="profile"] .pb-profile-social{padding:18px 0;gap:10px;flex-wrap:wrap;margin:0!important}
+main[data-pb-layout="profile"] .pb-profile-showcase{padding:32px 0;border-block:1px solid #292929;margin:24px 0 36px}
+main[data-pb-layout="profile"] .pb-profile-showcase .profile_favorites_box{max-width:none!important;width:100%!important;padding:0!important;background:transparent;border:0!important;box-shadow:none}
+main[data-pb-layout="profile"] .profile_favorites_title_row{margin-bottom:20px}
+main[data-pb-layout="profile"] .profile_favorites_title{font-size:28px;color:var(--text);letter-spacing:-.02em;text-transform:none}
+main[data-pb-layout="profile"] .profile_favorites_order_status{font-size:13px}
+main[data-pb-layout="profile"] .profile_favorites_row{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px;justify-content:start!important;overflow:visible!important}
+main[data-pb-layout="profile"] .profile_favorite_item{width:100%!important;min-width:0!important;max-width:none!important;flex:none!important;text-align:left}
+main[data-pb-layout="profile"] .profile_favorite_art{width:100%!important;height:auto!important;aspect-ratio:2/3;border-radius:4px;background:#080808;overflow:hidden;position:relative;box-sizing:border-box}
+main[data-pb-layout="profile"] .profile_favorite_art img{width:100%!important;height:100%!important;object-fit:contain!important;position:absolute;inset:0}
+main[data-pb-layout="profile"] .profile_favorite_name{font-size:15px;line-height:1.35;white-space:normal!important;overflow-wrap:anywhere;max-width:none!important;margin-top:9px}
+main[data-pb-layout="profile"] .profile_favorite_rank{font-size:15px}
+main[data-pb-layout="profile"] .profile_content_stack{gap:36px}
+main[data-pb-layout="profile"] .profile_content_stack>.panel{padding:24px!important;border-radius:4px}
+main[data-pb-layout="profile"] .profile_content_stack>.panel>.kicker{font-size:23px!important;text-transform:none;letter-spacing:0;color:var(--text)!important;font-weight:850}
+main[data-pb-layout="profile"] .profile_ratings_panel .postergrid{grid-template-columns:repeat(auto-fill,minmax(195px,1fr))!important;gap:28px 20px!important}
+main[data-pb-layout="profile"] .profile_ratings_panel .poster{min-width:0;background:transparent;border:0;overflow:visible}
+main[data-pb-layout="profile"] .profile_ratings_panel .poster_art{height:auto!important;aspect-ratio:2/3;width:100%;position:relative;overflow:hidden;border:1px solid #282828}
+main[data-pb-layout="profile"] .profile_ratings_panel .poster_img{width:100%!important;height:100%!important;object-fit:contain!important;position:absolute;inset:0}
+main[data-pb-layout="profile"] .profile_ratings_panel .poster_meta{padding:12px 0;border:0}
+main[data-pb-layout="profile"] .profile_ratings_panel .poster_title{font-size:15px;white-space:normal;overflow-wrap:anywhere}
+main[data-pb-layout="profile"] .profile_ratings_panel .poster_sub{font-size:13px}
+main[data-pb-layout="profile"] .profile_reviews_panel .reviewcard{padding:20px;line-height:1.65;font-size:15px}
+/* Rankings: generous, editorial rows with full poster, rank, title, and review. */
+main[data-pb-layout="rankings"] .ts_card{display:grid!important;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr)!important;align-items:start!important;gap:36px!important;padding:32px 0!important;background:transparent!important;border-bottom:1px solid #282828!important;min-height:0!important;overflow:visible!important}
+main[data-pb-layout="rankings"] .pb-ranking-feature{display:grid;grid-template-columns:64px minmax(120px,200px) minmax(0,1fr);gap:22px;align-items:center;min-width:0}
+main[data-pb-layout="rankings"] .ts_rank{font-size:36px!important;opacity:1;color:var(--muted);font-variant-numeric:tabular-nums}
+main[data-pb-layout="rankings"] .ts_thumb{width:100%!important;height:auto!important;aspect-ratio:2/3;max-width:none!important;flex:none!important;border-radius:4px;box-sizing:border-box;border:1px solid #292929;background:#080808}
+main[data-pb-layout="rankings"] .ts_thumb img{width:100%;height:100%;object-fit:contain!important;display:block}
+main[data-pb-layout="rankings"] .ts_title{white-space:normal!important;font-size:clamp(20px,2.5vw,29px);line-height:1.2;overflow:visible;overflow-wrap:anywhere}
+main[data-pb-layout="rankings"] .ts_meta{gap:12px;min-width:0}
+main[data-pb-layout="rankings"] .ts_avg{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+main[data-pb-layout="rankings"] .ts_review{border-left:1px solid #282828!important;padding:12px 0 12px 30px!important;min-height:0!important;align-self:center}
+main[data-pb-layout="rankings"] .ts_quote{font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+main[data-pb-layout="rankings"] .ts_quote_row{gap:12px!important}
+/* Member leaderboard. */
+main[data-pb-layout="members"] .ts_card{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)!important;align-items:center;gap:38px!important;padding:28px 0!important;background:transparent;border-bottom:1px solid #282828}
+main[data-pb-layout="members"] .pb-member-identity{display:grid;grid-template-columns:64px 100px minmax(0,1fr);align-items:center;gap:24px;min-width:0}
+main[data-pb-layout="members"] .ts_rank{font-size:30px;font-variant-numeric:tabular-nums}
+main[data-pb-layout="members"] .ts_thumb{width:100px!important;height:100px!important;aspect-ratio:1;box-sizing:border-box;overflow:visible}
+main[data-pb-layout="members"] .ts_thumb img{width:100%;height:100%;object-fit:cover}
+main[data-pb-layout="members"] .ts_username{font-size:22px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+main[data-pb-layout="members"] .ts_review_box{padding:14px 0 14px 28px;border-left:1px solid #282828;min-width:0}
+main[data-pb-layout="members"] .tu_quote{font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+/* Forum categories and threads. */
+main[data-pb-layout="forums"] .forumTop{padding:28px 0 24px;border-bottom:1px solid #282828;margin-bottom:30px}
+main[data-pb-layout="forums"] .forumTitle{font-size:clamp(30px,4vw,48px);line-height:1.2}
+main[data-pb-layout="forums"] .forumBox{margin:24px 0;border-radius:4px}
+main[data-pb-layout="forums"] .forumBoxHead{padding:18px 22px}
+main[data-pb-layout="forums"] .forumBoxTitle{font-size:22px}
+main[data-pb-layout="forums"] .forumBoxBody{padding:22px}
+main[data-pb-layout="forums"] .forumRow{gap:22px;padding:22px;min-height:90px}
+main[data-pb-layout="forums"] .forumRowTitle{font-size:18px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+main[data-pb-layout="forums"] .forumRowDesc{font-size:14px;line-height:1.5}
+main[data-pb-layout="forums"] .threadList{gap:20px}
+main[data-pb-layout="forums"] .threadPost{padding:24px;border-radius:4px;margin:0 0 20px}
+main[data-pb-layout="forums"] .threadPostHead{margin-bottom:20px}
+main[data-pb-layout="forums"] .threadBodyText{font-size:16px;line-height:1.7;overflow-wrap:anywhere}
+main[data-pb-layout="forums"] .threadAvatar{width:52px;height:52px;flex:0 0 52px}
+main[data-pb-layout="forums"] .forumInput,main[data-pb-layout="forums"] .forumTextarea{font-size:15px;padding:12px}
+/* Tierlists: horizontal create/filter area, full-width lists and editing board. */
+main[data-pb-layout="tierlists"] .tierWorkspace{display:block!important}
+main[data-pb-layout="tierlists"] .pb-tier-toolbar{margin:26px 0 34px}
+main[data-pb-layout="tierlists"] .pb-tier-controls{display:grid!important;grid-template-columns:minmax(260px,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:18px;position:static!important;width:100%!important;max-width:none!important}
+main[data-pb-layout="tierlists"] .tierSidebarCard,main[data-pb-layout="tierlists"] .tierBlock{padding:24px!important;border-radius:4px}
+main[data-pb-layout="tierlists"] .tierSidebarTitle{font-size:17px}
+main[data-pb-layout="tierlists"] .tierMain{width:100%;min-width:0}
+main[data-pb-layout="tierlists"] .tierBlockTitle,main[data-pb-layout="tierlists"] .poolTitle{font-size:27px;line-height:1.3}
+main[data-pb-layout="tierlists"] .myTierGrid,main[data-pb-layout="tierlists"] .publicTierGridHub{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))!important;gap:20px!important}
+main[data-pb-layout="tierlists"] .publicTierCardHub,main[data-pb-layout="tierlists"] .myTierCard{padding:18px!important;min-height:112px}
+main[data-pb-layout="tierlists"] .myTierName,main[data-pb-layout="tierlists"] .publicTierCardName{font-size:17px;white-space:normal;overflow-wrap:anywhere}
+main[data-pb-layout="tierlists"] .tierMakerTop,main[data-pb-layout="tierlists"] .tierFilters{padding:20px;gap:16px;margin:18px 0}
+main[data-pb-layout="tierlists"] .tierBoard{width:100%}
+main[data-pb-layout="tierlists"] .tierItems,main[data-pb-layout="tierlists"] .showPool{gap:8px;min-height:100px}
+main[data-pb-layout="tierlists"] .showCard{width:96px!important;min-width:96px!important;max-width:96px!important;height:auto!important;min-height:120px;box-sizing:border-box}
+main[data-pb-layout="tierlists"] .showCard img{width:100%!important;height:auto!important;aspect-ratio:2/3;object-fit:contain!important;display:block}
+/* Predictions: balanced wider board, comfortable row heights and controls. */
+main[data-pb-layout="predictions"] .predHero{margin:24px 0 32px;padding:30px;gap:28px}
+main[data-pb-layout="predictions"] .predGrid{grid-template-columns:minmax(0,1.45fr) minmax(340px,1fr);gap:36px}
+main[data-pb-layout="predictions"] .predPanel{padding:24px;border-radius:4px;min-width:0}
+main[data-pb-layout="predictions"] .predPanel h2,main[data-pb-layout="predictions"] .predPanel h3{font-size:24px}
+main[data-pb-layout="predictions"] .pickRow{grid-template-columns:68px minmax(0,1fr);gap:16px;padding:12px 0;min-height:64px;box-sizing:border-box}
+main[data-pb-layout="predictions"] .pickSelect{font-size:15px;min-height:44px;width:100%}
+main[data-pb-layout="predictions"] .placement{font-size:19px}
+main[data-pb-layout="predictions"] .leaderRow{gap:16px;padding:16px 0;font-size:15px}
+/* Store: horizontal category navigation, larger cosmetic previews. */
+main[data-pb-layout="store"] .pc2-page-heading{padding:28px 0 32px;gap:28px}
+main[data-pb-layout="store"] .pc2-content-grid{display:block!important;width:100%}
+main[data-pb-layout="store"] .pb-store-toolbar{padding:18px 0;border-block:1px solid #282828;margin-bottom:28px}
+main[data-pb-layout="store"] .pb-store-categories{display:flex!important;align-items:center;gap:10px 22px;flex-wrap:wrap;width:100%!important;max-width:none!important;position:static!important;padding:0!important;background:transparent;border:0!important}
+main[data-pb-layout="store"] .pb-store-categories .pc2-sidebar-divider{display:none}
+main[data-pb-layout="store"] .pc2-store-content{width:100%;min-width:0}
+main[data-pb-layout="store"] .pc2-product-grid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))!important;gap:24px!important}
+main[data-pb-layout="store"] .pc2-product-art{height:auto!important;min-height:190px;aspect-ratio:1.3;box-sizing:border-box}
+main[data-pb-layout="store"] .pc2-product-info{padding:18px!important}
+main[data-pb-layout="store"] .pc2-product-info h3{font-size:18px;white-space:normal;overflow-wrap:anywhere}
+main[data-pb-layout="store"] .pc2-category-section{margin:40px 0}
+main[data-pb-layout="store"] .pc2-section-header h2{font-size:28px}
+main[data-pb-layout="store"] .pc2-inventory-grid{gap:24px}
+main[data-pb-layout="store"] .pc2-inventory-card{padding:24px}
+/* Specialized betting palette remains intact. More room for the board; no market changes. */
+body.pb-body .pb-app-layout{max-width:1840px;gap:30px;grid-template-columns:minmax(0,1fr) 340px;padding-inline:32px}
+main[data-pb-layout="betting"] .bt-grid{gap:16px}
+main[data-pb-layout="betting"] .bt-card{height:250px}
+main[data-pb-layout="betting"] .bt-corp-photo{object-fit:contain}
+main[data-pb-layout="betting"] .pb-board-heading{padding-block:16px;gap:20px}
+@media(max-width:1200px){body.app main[data-pb-layout]{width:calc(100% - 48px)}main[data-pb-layout="rankings"] .ts_card{grid-template-columns:minmax(0,1fr)!important;gap:24px!important}main[data-pb-layout="rankings"] .pb-ranking-feature{grid-template-columns:64px minmax(140px,200px) minmax(0,1fr)}main[data-pb-layout="rankings"] .ts_review{margin-left:86px;border-left:0!important;padding:0!important}main[data-pb-layout="profile"] .profile_favorites_row{gap:18px}main[data-pb-layout="predictions"] .predGrid{grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);gap:22px}body.pb-body .pb-app-layout{grid-template-columns:minmax(0,1fr) 290px;gap:18px;padding-inline:20px}}
+@media(max-width:800px){body.app main[data-pb-layout]{width:calc(100% - 32px)}main[data-pb-layout="profile"] .profile_hero_inner{padding:20px!important}main[data-pb-layout="profile"] .profile_favorites_row{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}main[data-pb-layout="profile"] .profile_ratings_panel .postergrid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:18px 10px!important}main[data-pb-layout="members"] .ts_card{grid-template-columns:minmax(0,1fr)!important;gap:18px!important}main[data-pb-layout="members"] .ts_review_box{border:0;padding:0 0 0 0}main[data-pb-layout="tierlists"] .pb-tier-controls{grid-template-columns:minmax(0,1fr)}main[data-pb-layout="predictions"] .predGrid{grid-template-columns:minmax(0,1fr)}main[data-pb-layout="forums"] .forumRow{padding:16px;gap:12px}main[data-pb-layout="forums"] .threadPost{padding:16px}main[data-pb-layout="store"] .pc2-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}body.pb-body .pb-app-layout{display:block;max-width:100%;padding-inline:14px}main[data-pb-layout="betting"] .bt-card{height:auto;min-height:210px}main[data-pb-layout="betting"] .bt-grid{gap:10px}}
+@media(max-width:520px){body.app main[data-pb-layout]{width:calc(100% - 28px)}main[data-pb-layout="profile"] .profile_hero_inner{padding:14px!important}main[data-pb-layout="profile"] .profile_favorites_row{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}main[data-pb-layout="profile"] .profile_favorite_name{font-size:12px}main[data-pb-layout="profile"] .profile_content_stack>.panel{padding:14px!important}main[data-pb-layout="profile"] .profile_ratings_panel .postergrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}main[data-pb-layout="rankings"] .pb-ranking-feature{grid-template-columns:35px minmax(88px,116px) minmax(0,1fr);gap:12px}main[data-pb-layout="rankings"] .ts_rank{font-size:24px!important}main[data-pb-layout="rankings"] .ts_title{font-size:18px}main[data-pb-layout="rankings"] .ts_avg{font-size:18px}main[data-pb-layout="rankings"] .ts_review{margin-left:0}main[data-pb-layout="members"] .pb-member-identity{grid-template-columns:35px 65px minmax(0,1fr);gap:12px}main[data-pb-layout="members"] .ts_thumb{width:65px!important;height:65px!important}main[data-pb-layout="members"] .ts_username{font-size:18px}main[data-pb-layout="forums"] .forumBoxBody{padding:14px}main[data-pb-layout="forums"] .threadBodyText{font-size:15px}main[data-pb-layout="tierlists"] .myTierGrid,main[data-pb-layout="tierlists"] .publicTierGridHub{grid-template-columns:minmax(0,1fr)!important}main[data-pb-layout="tierlists"] .showCard{width:72px!important;min-width:72px!important;max-width:72px!important}main[data-pb-layout="predictions"] .predPanel{padding:14px}main[data-pb-layout="store"] .pc2-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}main[data-pb-layout="store"] .pc2-product-art{min-height:120px}main[data-pb-layout="store"] .pc2-product-info{padding:12px!important}main[data-pb-layout="store"] .pc2-product-info h3{font-size:14px}}
