@@ -1923,40 +1923,54 @@ app.get('/corps/:corps_name', async (req, res, next) => {
       );
 
       let placement = null;
-
+      let finalScore = null;
+      
       const directPlacement = Number(showRow.placement);
-
+      
       if (
         Number.isInteger(directPlacement) &&
         directPlacement > 0
       ) {
         placement = directPlacement;
-      } else {
-        try {
-          const historicalData =
-            showHistory.getCachedHistoricalShowData(
-              conn,
-              Number(showRow.id)
-            );
-
-          const historicalPlacement =
-            Number(historicalData?.placement);
-
-          if (
-            Number.isInteger(historicalPlacement) &&
-            historicalPlacement > 0
-          ) {
-            placement = historicalPlacement;
-          }
-        } catch (err) {
-          console.error(
-            `Could not read cached placement for corps page show ${showRow.id}:`,
-            err
-          );
-        }
       }
-
+      
+      try {
+        const historicalData =
+          showHistory.getCachedHistoricalShowData(
+            conn,
+            Number(showRow.id)
+          );
+      
+        const historicalPlacement =
+          Number(historicalData?.placement);
+      
+        const historicalScore =
+          Number(historicalData?.final_score);
+      
+        if (
+          placement === null &&
+          Number.isInteger(historicalPlacement) &&
+          historicalPlacement > 0
+        ) {
+          placement = historicalPlacement;
+        }
+      
+        if (
+          Number.isFinite(historicalScore) &&
+          historicalScore > 0
+        ) {
+          finalScore = historicalScore;
+        }
+      
+      } catch (err) {
+        console.error(
+          `Could not read cached history for corps page show ${showRow.id}:`,
+          err
+        );
+      }
+      
       showRow.placement = placement;
+      showRow.final_score = finalScore;
     }
 
     // Newest season first. Within a season, order by Finals placement.
