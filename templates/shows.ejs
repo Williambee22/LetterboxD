@@ -871,6 +871,7 @@
 
     
   </style>
+<link rel="stylesheet" href="/static/pb-shows-layout.css?v=20261129-layout3">
 </head>
 <%
   const POSTER_FALLBACK = "/static/posters/placeholder.png";
@@ -1118,32 +1119,12 @@
     </div>
   </header>
 
-  <main class="wrap">
-    <div class="hotWrap">
-      <div class="accentCard accentBorderSoft randomCard">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
-          <div>
-            <div style="font-weight:900; font-size:18px; line-height:1.1;">Random Show</div>
-            <div class="muted small">Want to rate something new?</div>
-          </div>
-        </div>
-    
-        <div class="randomControls">
-          <select id="randomEraSelect" class="randomSelect">
-            <option value="all">Any era</option>
-            <option value="post2000">Post-2000s</option>
-            <option value="pre2000">Pre-2000s</option>
-          </select>
-          <button type="button" id="rerollRandomBtn" class="btn ghost">Reroll</button>
-        </div>
-    
-        <div id="randomShowMount"></div>
-      </div>
-    
-      <div class="hotIntro">
-        <div style="font-weight: 900; font-size: 42px; line-height: 1.1; letter-spacing: -1px; margin-top: 10px; margin-bottom: 10px; color: #ffffff;">
+  <main class="wrap pb-shows-page">
+    <div class="pb-discovery">
+      <section class="hotIntro pb-welcome">
+        <h1 class="pb-welcome-title">
           Welcome to <span style="color: #3252b3;">Pressboxd</span>
-        </div>
+        </h1>
       
         <%
           const showsWelcomeMessageSafe =
@@ -1157,12 +1138,11 @@
             <%- showsWelcomeMessageSafe %>
           </div>
         <% } %>
-      </div>
-    
-      <div class="accentCard accentBorderSoft hotCard">
+      </section>
+      <section class="hotCard pb-hot">
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
           <div>
-            <div style="font-weight:900; font-size:18px; line-height:1.1;">Hot Shows</div>
+            <h2 class="pb-section-title">Hot Shows</h2>
             <div class="muted small">Top 3 most popular shows in the last 48h.</div>
           </div>
         </div>
@@ -1212,11 +1192,30 @@
         <% } else { %>
           <div class="muted small" style="padding:8px 2px;">No trending shows in the last 48h yet.</div>
         <% } %>
-      </div>
+      </section>
+      <section class="randomCard pb-random">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+          <div>
+            <div style="font-weight:900; font-size:18px; line-height:1.1;">Random Show</div>
+            <div class="muted small">Want to rate something new?</div>
+          </div>
+        </div>
+    
+        <div class="randomControls">
+          <select id="randomEraSelect" class="randomSelect">
+            <option value="all">Any era</option>
+            <option value="post2000">Post-2000s</option>
+            <option value="pre2000">Pre-2000s</option>
+          </select>
+          <button type="button" id="rerollRandomBtn" class="btn ghost">Reroll</button>
+        </div>
+    
+        <div id="randomShowMount" class="pb-random-mount"></div>
+      </section>
     </div>
 
     <% if (meUser) { %>
-      <div class="panel" style="margin-top:12px; padding:12px;">
+      <section class="panel pb-friend-activity" style="margin-top:12px; padding:12px;">
         <div class="row between" style="align-items:center; margin-bottom:-10px;">
           <div style="font-weight:900;">Friends / Following Activity</div>
           <a class="muted small" href="/me/friends" style="text-decoration:none;">Friend List</a>
@@ -1244,19 +1243,19 @@
         <% } else { %>
           <div class="muted small" style="margin-top:20px;">No recent friend activity.</div>
         <% } %>
-      </div>
+      </section>
     <% } %>
 
-    <div style="margin-top:24px;">
+    <section class="pb-catalog-heading">
       <div class="row between" style="align-items:flex-end; gap:12px;">
         <div>
-          <h1 style="margin:6px 0 0;">All Shows</h1>
+          <h2 class="pb-section-title">All Shows</h2>
           <div class="muted small">Browse, sort, and click a show to rate and review.</div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div class="panel" style="margin-top:14px;">
+    <div class="panel pb-catalog-filters">
       <form id="showsFilterForm" method="get" action="/shows" class="row gap" style="flex-wrap:wrap; align-items:flex-end;">
         <div class="field" style="min-width:220px;">
           <label>Sort</label>
@@ -1294,7 +1293,7 @@
     </div>
     
     <% if (safeRows.length > 0) { %>
-      <div class="postergrid" style="margin-top:14px;">
+      <div class="postergrid pb-large-poster-grid">
         <% for (const row of safeRows) {
              const poster = row?.poster_url || POSTER_FALLBACK;
              const avg = row?.avg_rating != null ? Number(row.avg_rating) : (row?.avg != null ? Number(row.avg) : 0);
@@ -1584,7 +1583,7 @@
               >
             </div>
     
-            <div class="randomTitle">${escapeHtml(show.title)}</div>
+            <div class="pb-random-info"><div class="randomTitle">${escapeHtml(show.title)}</div>
     
             <div class="randomSub muted small">
               ${escapeHtml(show.corps || "")}${show.year ? ` • ${escapeHtml(show.year)}` : ""}
@@ -1598,7 +1597,7 @@
                      <span>${count} ratings</span>`
                   : `<span class="muted">Unrated</span>`
               }
-            </div>
+            </div></div>
           </a>
         `;
       }

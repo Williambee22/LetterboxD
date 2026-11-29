@@ -1671,6 +1671,7 @@
     }
 
   </style>
+<link rel="stylesheet" href="/static/pb-detail-layout.css?v=20261129-layout3">
 </head>
 
 <%
@@ -1960,7 +1961,7 @@
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="wrap pb-detail-page">
     <% if (typeof flashes !== "undefined" && Array.isArray(flashes) && flashes.length > 0) { %>
       <div class="flashes">
         <% for (const f of flashes) { %>
@@ -1969,23 +1970,313 @@
       </div>
     <% } %>
 
-    <div style="margin-top:14px;">
-      <div class="panel">
-        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:28px; width:100%;">
-          <div style="display:flex; align-items:flex-start; gap:18px; flex:1 1 auto; min-width:0;">
+    <section class="pb-detail-hero" aria-label="Show information">
             <div class="posterHistoryColumn">
               <div class="showposter" style="position:relative; overflow:hidden;">
                 <img
                   src="<%= showRow.poster_url || POSTER_FALLBACK %>"
                   alt="<%= showRow.title || 'Show' %> poster"
-                  style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;"
+                  style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; display:block;"
                   onerror="this.onerror=null;this.src='<%= POSTER_FALLBACK %>';"
                 >
                 <div class="poster_fallback" style="position:absolute; inset:0;"></div>
               </div>
 
+
+            </div>
+            <div class="showmeta pb-detail-meta">
+              <div class="kicker">Show</div>
+              <h1 style="margin:6px 0 8px;"><%= showRow.title || "" %></h1>
+              <div class="muted">
+                <% if (showRow.year) { %>
+                  <a href="/shows?year=<%= encodeURIComponent(showRow.year) %>" style="color:inherit; text-decoration:none;"><%= showRow.year %></a>
+                <% } %>
+                <% if (showRow.year && showRow.corps) { %>
+                  <span> — </span>
+                <% } %>
+                <% if (showRow.corps) { %>
+                  <a href="/corps/<%= encodeURIComponent(showRow.corps) %>" style="color:inherit; text-decoration:none;"><%= showRow.corps %></a>
+                <% } %>
+              </div>
+
+              <div style="margin-top:12px; display:flex; flex-direction:column; align-items:flex-start; gap:8px;">
+                <% const avgRating = Number(showRow.avg_rating || 0); %>
+                <% const totalRatings = Number(showRow.cnt || 0); %>
+
+                <% if (totalRatings === 0) { %>
+                  <span class="badge muted">Unrated</span>
+                <% } else { %>
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <span class="badge good pb-detail-score" style="color:hsl(<%= avgRating <= 2 ? 10*Math.pow(Math.max(0,avgRating)/2,1.8) : avgRating <= 4.25 ? 10+50*Math.pow((avgRating-2)/2.25,.75) : 60 %>,100%,50%);">★ <%= avgRating.toFixed(2) %></span>
+                    <span class="badge muted"><%= totalRatings %> ratings</span>
+                    <% if (overallRank > 0) { %>
+                      <span class="badge muted">
+                        Rank #<%= overallRank %>
+                        <% if (overallTieRank > 0 && overallTieRank !== overallRank) { %>
+                          <span class="tie-rank">(T-<%= overallTieRank %>)</span>
+                        <% } %>
+                      </span>
+                    <% } %>
+                  </div>
+                <% } %>
+
+                <% if (verifiedDistTotal > 0) { %>
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <span class="badge" style="border-color: rgba(255,255,255,0.14); background: rgba(255,255,255,0.05);">
+                      Critic Avg. ★ <%= verifiedAverage.toFixed(2) %>
+                    </span>
+                    <% if (criticRank > 0) { %>
+                      <span class="badge muted">
+                        Critic Rank #<%= criticRank %>
+                        <% if (criticTieRank > 0 && criticTieRank !== criticRank) { %>
+                          <span class="tie-rank">(T-<%= criticTieRank %>)</span>
+                        <% } %>
+                      </span>
+                    <% } else { %>
+                      <span class="badge muted">Needs 5 ratings to rank</span>
+                    <% } %>
+                  </div>
+                <% } %>
+
+                <% if (yearRank > 0 && showRow.year) { %>
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <span class="badge muted"><%= showRow.year %> Rank #<%= yearRank %></span>
+                  </div>
+                <% } %>
+
+                <% if (corpsRank > 0 && showRow.corps) { %>
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <span class="badge muted"><%= showRow.corps %> Rank #<%= corpsRank %></span>
+                  </div>
+                <% } %>
+
+                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                  <span class="badge muted"><%= showFavoriteCount %> favorite<%= showFavoriteCount === 1 ? '' : 's' %></span>
+                </div>
+
+                <% if (meUser) { %>
+                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    <% if (friendRatingCountValue > 0) { %>
+                      <span class="badge good">Friend Avg. ★ <%= friendRatingAvgValue.toFixed(2) %></span>
+                
+                      <% if (friendRank > 0) { %>
+                        <span class="badge muted">
+                          Friend Rank #<%= friendRank %>
+                          <% if (friendTieRank > 0 && friendTieRank !== friendRank) { %>
+                            <span class="tie-rank">(T-<%= friendTieRank %>)</span>
+                          <% } %>
+                        </span>
+                      <% } %>
+                
+                      <details class="friendRatingBox" style="width:auto; max-width:none;">
+                        <summary class="friendRatingSummary">
+                          <span class="badge muted">
+                            <%= friendRatingCountValue %> friend rating<%= friendRatingCountValue === 1 ? '' : 's' %>
+                          </span>
+                        </summary>
+                
+                        <div class="friendRatingDropdown">
+                          <% for (const fr of friendRatings) {
+                            const frHalf = Number(fr.rating_half || 0);
+                            const frRatingText = (frHalf / 2).toFixed(frHalf % 2 ? 1 : 0);
+                          %>
+                            <div class="friendRatingItem">
+                              <div class="friendRatingUser">
+                                <a
+                                  href="/u/<%= encodeURIComponent(fr.username || '') %>"
+                                  class="friendRatingAvatar showPresenceAvatar"
+                                  data-presence-user-id="<%= Number(fr.user_id || 0) %>"
+                                >
+                                  <% if (fr.avatar_url) { %>
+                                    <img src="<%= fr.avatar_url %>" alt="<%= fr.username || 'user' %>">
+                                  <% } %>
+                                </a>
+                
+                                <div style="min-width:0;">
+                                  <a
+                                    href="/u/<%= encodeURIComponent(fr.username || '') %>"
+                                    style="font-weight:800; text-decoration:none; color:inherit;"
+                                  >
+                                    <%= fr.username || "User" %>
+                                  </a>
+                                </div>
+                              </div>
+                
+                              <div style="display:flex; align-items:center; gap:8px; white-space:nowrap;">
+                                <span style="font-weight:900;">★ <%= frRatingText %></span>
+                              </div>
+                            </div>
+                          <% } %>
+                        </div>
+                      </details>
+                    <% } else { %>
+                      <span class="badge muted">No friend ratings yet</span>
+                    <% } %>
+                  </div>
+                <% } %>
+                
+        
+
+                <% if (meUser && Number(meUser.is_admin) === 1) { %>
+                  <a class="btn ghost" href="/admin/show/<%= showRow.id %>/edit">Edit show</a>
+                <% } %>
+              </div>
+
+          <div class="showParticipationStats pb-participation">
+            <div class="showParticipationStat">
+              <div class="showParticipationValue">
+                <%= ratedPercentSafe.toFixed(1) %>%
+              </div>
+              <div class="showParticipationLabel">Users rated</div>
+              <div class="showParticipationCount">
+                <%= ratedUsersSafe %> of <%= totalUsersSafe %>
+              </div>
+            </div>
+
+            <div class="showParticipationStat">
+              <div class="showParticipationValue">
+                <%= reviewedPercentSafe.toFixed(1) %>%
+              </div>
+              <div class="showParticipationLabel">Users reviewed</div>
+              <div class="showParticipationCount">
+                <%= reviewedUsersSafe %> of <%= totalUsersSafe %>
+              </div>
+            </div>
+          </div>
+<div class="pb-detail-actions">
+            <div class="showActionPanels">
+              <div class="panel favoritePanel">
+                <div class="favoriteLabel">Favorite Show</div>
+
+                <% if (meUser) { %>
+                  <% if (isFavorite) { %>
+                    <form class="favoriteHeartForm" method="post" action="/show/<%= showRow.id %>/unfavorite">
+                      <button class="favoriteHeartBtn on" type="submit" title="Remove from favorites" aria-label="Remove from favorites">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                        </svg>
+                      </button>
+                    </form>
+                  <% } else { %>
+                    <form class="favoriteHeartForm" method="post" action="/show/<%= showRow.id %>/favorite">
+                      <button class="favoriteHeartBtn" type="submit" title="Add to favorites" aria-label="Add to favorites">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                        </svg>
+                      </button>
+                    </form>
+                  <% } %>
+
+                  <div class="favoriteMeta"><%= favoriteCount %>/5 selected</div>
+                <% } else { %>
+                  <div class="favoriteMeta">
+                    <a href="<%= loginNext %>">Log in</a> to favorite.
+                  </div>
+                <% } %>
+              </div>
+
+              <div class="panel ratingPanel">
+                <% if (meUser) { %>
+                  <div class="kicker">Your rating</div>
+
+                  <form id="rateForm" method="post" action="/show/<%= showRow.id %>/rate">
+                    <input type="hidden" name="rating_half" id="ratingHalf" value="<%= myRatingVal != null ? myRatingVal : 0 %>"/>
+
+                    <div class="starwrap" style="justify-content:flex-end;">
+                      <div
+                        class="stars"
+                        id="stars"
+                        data-rating="<%= myRatingVal != null ? myRatingVal : 0 %>"
+                        aria-label="Rate this show from 0 to 5 stars in half-star steps"
+                        role="slider"
+                        tabindex="0"
+                      >
+                        <div class="stars-base">★★★★★</div>
+                        <div class="stars-fill" id="starsFill">★★★★★</div>
+                      </div>
+
+                      <div class="muted" id="ratingLabel" style="min-width:90px;"></div>
+                    </div>
+                  </form>
+
+                  <% if (myRatingVal != null) { %>
+                    <form method="post" action="/show/<%= showRow.id %>/unrate" style="margin-top:10px;">
+                      <button class="btn ghost" type="submit">Remove rating</button>
+                    </form>
+                  <% } %>
+
+                  <script>
+                  (function () {
+                    const stars = document.getElementById("stars");
+                    const fill = document.getElementById("starsFill");
+                    const input = document.getElementById("ratingHalf");
+                    const label = document.getElementById("ratingLabel");
+                    const form = document.getElementById("rateForm");
+                    if (!stars || !fill || !input || !label || !form) return;
+                
+                    const initial = parseInt(stars.dataset.rating || "0", 10);
+                    setDisplay(initial);
+                
+                    function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+                    function halfToText(rh) {
+                      const val = (rh / 2).toFixed(rh % 2 ? 1 : 0);
+                      return val + " ★";
+                    }
+                    function setDisplay(rh) {
+                      const safe = clamp(rh, 0, 10);
+                      const pct = (safe / 10) * 100;
+                      fill.style.width = pct + "%";
+                      fill.classList.toggle("perfect", safe === 10);
+                      label.textContent = halfToText(safe);
+                    }
+                    function eventToHalf(e) {
+                      const rect = stars.getBoundingClientRect();
+                      const x = clamp(e.clientX - rect.left, 0, rect.width);
+                      return clamp(Math.round((x / rect.width) * 10), 0, 10);
+                    }
+                
+                    stars.addEventListener("mousemove", (e) => setDisplay(eventToHalf(e)));
+                    stars.addEventListener("mouseleave", () => setDisplay(parseInt(input.value || "0", 10)));
+                
+                    stars.addEventListener("click", (e) => {
+                      const rh = eventToHalf(e);
+                      input.value = rh;
+                      setDisplay(rh);
+                      form.requestSubmit();
+                    });
+                
+                    stars.addEventListener("keydown", (e) => {
+                      let rh = parseInt(input.value || "0", 10);
+                      if (e.key === "ArrowLeft") rh = clamp(rh - 1, 0, 10);
+                      if (e.key === "ArrowRight") rh = clamp(rh + 1, 0, 10);
+                
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        form.requestSubmit();
+                        return;
+                      }
+                
+                      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                        e.preventDefault();
+                        input.value = rh;
+                        setDisplay(rh);
+                      }
+                    });
+                  })();
+                </script>
+                <% } else { %>
+                  <div class="muted">
+                    <a href="<%= loginNext %>">Log in</a> to rate this show.
+                  </div>
+                <% } %>
+              </div>
+            </div>
+</div>
+</div>
+</section>
+
               <% if (historicalHasAny || (meUser && Number(meUser.is_admin) === 1)) { %>
-                <div class="posterHistoryMini">
+                <section class="posterHistoryMini pb-history-section"><h2 class="pb-section-title">Competitive results &amp; repertoire</h2>
                   <% if (historicalHasAny) { %>
                     <% if (historicalHasPlacement || historicalHasScore) { %>
                       <div class="posterHistoryTop">
@@ -2155,302 +2446,10 @@
                       </button>
                     </form>
                   <% } %>
-                </div>
+                </section>
               <% } %>
-            </div>
-
-            <div class="showmeta" style="flex:1 1 auto; min-width:0;">
-              <div class="kicker">Show</div>
-              <h1 style="margin:6px 0 8px;"><%= showRow.title || "" %></h1>
-              <div class="muted">
-                <% if (showRow.year) { %>
-                  <a href="/shows?year=<%= encodeURIComponent(showRow.year) %>" style="color:inherit; text-decoration:none;"><%= showRow.year %></a>
-                <% } %>
-                <% if (showRow.year && showRow.corps) { %>
-                  <span> — </span>
-                <% } %>
-                <% if (showRow.corps) { %>
-                  <a href="/corps/<%= encodeURIComponent(showRow.corps) %>" style="color:inherit; text-decoration:none;"><%= showRow.corps %></a>
-                <% } %>
-              </div>
-
-              <div style="margin-top:12px; display:flex; flex-direction:column; align-items:flex-start; gap:8px;">
-                <% const avgRating = Number(showRow.avg_rating || 0); %>
-                <% const totalRatings = Number(showRow.cnt || 0); %>
-
-                <% if (totalRatings === 0) { %>
-                  <span class="badge muted">Unrated</span>
-                <% } else { %>
-                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <span class="badge good">★ <%= avgRating.toFixed(2) %></span>
-                    <span class="badge muted"><%= totalRatings %> ratings</span>
-                    <% if (overallRank > 0) { %>
-                      <span class="badge muted">
-                        Rank #<%= overallRank %>
-                        <% if (overallTieRank > 0 && overallTieRank !== overallRank) { %>
-                          <span class="tie-rank">(T-<%= overallTieRank %>)</span>
-                        <% } %>
-                      </span>
-                    <% } %>
-                  </div>
-                <% } %>
-
-                <% if (verifiedDistTotal > 0) { %>
-                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <span class="badge" style="border-color: rgba(255,255,255,0.14); background: rgba(255,255,255,0.05);">
-                      Critic Avg. ★ <%= verifiedAverage.toFixed(2) %>
-                    </span>
-                    <% if (criticRank > 0) { %>
-                      <span class="badge muted">
-                        Critic Rank #<%= criticRank %>
-                        <% if (criticTieRank > 0 && criticTieRank !== criticRank) { %>
-                          <span class="tie-rank">(T-<%= criticTieRank %>)</span>
-                        <% } %>
-                      </span>
-                    <% } else { %>
-                      <span class="badge muted">Needs 5 ratings to rank</span>
-                    <% } %>
-                  </div>
-                <% } %>
-
-                <% if (yearRank > 0 && showRow.year) { %>
-                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <span class="badge muted"><%= showRow.year %> Rank #<%= yearRank %></span>
-                  </div>
-                <% } %>
-
-                <% if (corpsRank > 0 && showRow.corps) { %>
-                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <span class="badge muted"><%= showRow.corps %> Rank #<%= corpsRank %></span>
-                  </div>
-                <% } %>
-
-                <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                  <span class="badge muted"><%= showFavoriteCount %> favorite<%= showFavoriteCount === 1 ? '' : 's' %></span>
-                </div>
-
-                <% if (meUser) { %>
-                  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-                    <% if (friendRatingCountValue > 0) { %>
-                      <span class="badge good">Friend Avg. ★ <%= friendRatingAvgValue.toFixed(2) %></span>
-                
-                      <% if (friendRank > 0) { %>
-                        <span class="badge muted">
-                          Friend Rank #<%= friendRank %>
-                          <% if (friendTieRank > 0 && friendTieRank !== friendRank) { %>
-                            <span class="tie-rank">(T-<%= friendTieRank %>)</span>
-                          <% } %>
-                        </span>
-                      <% } %>
-                
-                      <details class="friendRatingBox" style="width:auto; max-width:none;">
-                        <summary class="friendRatingSummary">
-                          <span class="badge muted">
-                            <%= friendRatingCountValue %> friend rating<%= friendRatingCountValue === 1 ? '' : 's' %>
-                          </span>
-                        </summary>
-                
-                        <div class="friendRatingDropdown">
-                          <% for (const fr of friendRatings) {
-                            const frHalf = Number(fr.rating_half || 0);
-                            const frRatingText = (frHalf / 2).toFixed(frHalf % 2 ? 1 : 0);
-                          %>
-                            <div class="friendRatingItem">
-                              <div class="friendRatingUser">
-                                <a
-                                  href="/u/<%= encodeURIComponent(fr.username || '') %>"
-                                  class="friendRatingAvatar showPresenceAvatar"
-                                  data-presence-user-id="<%= Number(fr.user_id || 0) %>"
-                                >
-                                  <% if (fr.avatar_url) { %>
-                                    <img src="<%= fr.avatar_url %>" alt="<%= fr.username || 'user' %>">
-                                  <% } %>
-                                </a>
-                
-                                <div style="min-width:0;">
-                                  <a
-                                    href="/u/<%= encodeURIComponent(fr.username || '') %>"
-                                    style="font-weight:800; text-decoration:none; color:inherit;"
-                                  >
-                                    <%= fr.username || "User" %>
-                                  </a>
-                                </div>
-                              </div>
-                
-                              <div style="display:flex; align-items:center; gap:8px; white-space:nowrap;">
-                                <span style="font-weight:900;">★ <%= frRatingText %></span>
-                              </div>
-                            </div>
-                          <% } %>
-                        </div>
-                      </details>
-                    <% } else { %>
-                      <span class="badge muted">No friend ratings yet</span>
-                    <% } %>
-                  </div>
-                <% } %>
-                
-        
-
-                <% if (meUser && Number(meUser.is_admin) === 1) { %>
-                  <a class="btn ghost" href="/admin/show/<%= showRow.id %>/edit">Edit show</a>
-                <% } %>
-              </div>
-            </div>
-          </div>
-
-          <div class="showParticipationStats showParticipationDock">
-            <div class="showParticipationStat">
-              <div class="showParticipationValue">
-                <%= ratedPercentSafe.toFixed(1) %>%
-              </div>
-              <div class="showParticipationLabel">Users rated</div>
-              <div class="showParticipationCount">
-                <%= ratedUsersSafe %> of <%= totalUsersSafe %>
-              </div>
-            </div>
-
-            <div class="showParticipationStat">
-              <div class="showParticipationValue">
-                <%= reviewedPercentSafe.toFixed(1) %>%
-              </div>
-              <div class="showParticipationLabel">Users reviewed</div>
-              <div class="showParticipationCount">
-                <%= reviewedUsersSafe %> of <%= totalUsersSafe %>
-              </div>
-            </div>
-          </div>
-
-          <div class="showTopRight">
-            <div class="showActionPanels">
-              <div class="panel favoritePanel">
-                <div class="favoriteLabel">Favorite Show</div>
-
-                <% if (meUser) { %>
-                  <% if (isFavorite) { %>
-                    <form class="favoriteHeartForm" method="post" action="/show/<%= showRow.id %>/unfavorite">
-                      <button class="favoriteHeartBtn on" type="submit" title="Remove from favorites" aria-label="Remove from favorites">
-                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                        </svg>
-                      </button>
-                    </form>
-                  <% } else { %>
-                    <form class="favoriteHeartForm" method="post" action="/show/<%= showRow.id %>/favorite">
-                      <button class="favoriteHeartBtn" type="submit" title="Add to favorites" aria-label="Add to favorites">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                        </svg>
-                      </button>
-                    </form>
-                  <% } %>
-
-                  <div class="favoriteMeta"><%= favoriteCount %>/5 selected</div>
-                <% } else { %>
-                  <div class="favoriteMeta">
-                    <a href="<%= loginNext %>">Log in</a> to favorite.
-                  </div>
-                <% } %>
-              </div>
-
-              <div class="panel ratingPanel">
-                <% if (meUser) { %>
-                  <div class="kicker">Your rating</div>
-
-                  <form id="rateForm" method="post" action="/show/<%= showRow.id %>/rate">
-                    <input type="hidden" name="rating_half" id="ratingHalf" value="<%= myRatingVal != null ? myRatingVal : 0 %>"/>
-
-                    <div class="starwrap" style="justify-content:flex-end;">
-                      <div
-                        class="stars"
-                        id="stars"
-                        data-rating="<%= myRatingVal != null ? myRatingVal : 0 %>"
-                        aria-label="Rate this show from 0 to 5 stars in half-star steps"
-                        role="slider"
-                        tabindex="0"
-                      >
-                        <div class="stars-base">★★★★★</div>
-                        <div class="stars-fill" id="starsFill">★★★★★</div>
-                      </div>
-
-                      <div class="muted" id="ratingLabel" style="min-width:90px;"></div>
-                    </div>
-                  </form>
-
-                  <% if (myRatingVal != null) { %>
-                    <form method="post" action="/show/<%= showRow.id %>/unrate" style="margin-top:10px;">
-                      <button class="btn ghost" type="submit">Remove rating</button>
-                    </form>
-                  <% } %>
-
-                  <script>
-                  (function () {
-                    const stars = document.getElementById("stars");
-                    const fill = document.getElementById("starsFill");
-                    const input = document.getElementById("ratingHalf");
-                    const label = document.getElementById("ratingLabel");
-                    const form = document.getElementById("rateForm");
-                    if (!stars || !fill || !input || !label || !form) return;
-                
-                    const initial = parseInt(stars.dataset.rating || "0", 10);
-                    setDisplay(initial);
-                
-                    function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
-                    function halfToText(rh) {
-                      const val = (rh / 2).toFixed(rh % 2 ? 1 : 0);
-                      return val + " ★";
-                    }
-                    function setDisplay(rh) {
-                      const safe = clamp(rh, 0, 10);
-                      const pct = (safe / 10) * 100;
-                      fill.style.width = pct + "%";
-                      fill.classList.toggle("perfect", safe === 10);
-                      label.textContent = halfToText(safe);
-                    }
-                    function eventToHalf(e) {
-                      const rect = stars.getBoundingClientRect();
-                      const x = clamp(e.clientX - rect.left, 0, rect.width);
-                      return clamp(Math.round((x / rect.width) * 10), 0, 10);
-                    }
-                
-                    stars.addEventListener("mousemove", (e) => setDisplay(eventToHalf(e)));
-                    stars.addEventListener("mouseleave", () => setDisplay(parseInt(input.value || "0", 10)));
-                
-                    stars.addEventListener("click", (e) => {
-                      const rh = eventToHalf(e);
-                      input.value = rh;
-                      setDisplay(rh);
-                      form.requestSubmit();
-                    });
-                
-                    stars.addEventListener("keydown", (e) => {
-                      let rh = parseInt(input.value || "0", 10);
-                      if (e.key === "ArrowLeft") rh = clamp(rh - 1, 0, 10);
-                      if (e.key === "ArrowRight") rh = clamp(rh + 1, 0, 10);
-                
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        form.requestSubmit();
-                        return;
-                      }
-                
-                      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                        e.preventDefault();
-                        input.value = rh;
-                        setDisplay(rh);
-                      }
-                    });
-                  })();
-                </script>
-                <% } else { %>
-                  <div class="muted">
-                    <a href="<%= loginNext %>">Log in</a> to rate this show.
-                  </div>
-                <% } %>
-              </div>
-            </div>
-
-            <div style="display:flex; gap:10px; margin-top:12px; align-items:flex-start;">
+<section class="pb-rating-section"><h2 class="pb-section-title">Rating distributions</h2>
+            <div class="pb-distribution-grid">
               <a
                 href="/show/<%= showRow.id %>/critics"
                 class="panel ratingDistPanel criticPanelLink"
@@ -2542,13 +2541,10 @@
                 </div>
               <% } %>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
+</section>
 
     <div style="margin-top:8px;">
-      <section class="reviewsSection">
+      <section class="reviewsSection pb-review-section">
         <div class="reviewsLayout">
           <div class="panel reviewsMain" style="flex:1 1 0; min-width:0; border:1px solid color-mix(in srgb, var(--accent) 22%, rgba(255,255,255,0.12)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent);">
             <div class="row between reviewToolbar" style="margin-bottom:14px; align-items: flex-end;">
