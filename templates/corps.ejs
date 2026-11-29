@@ -987,7 +987,7 @@
       <div id="pb-history-note" class="muted small"></div>
       <% const pbHistoryRows = safeRows.map(row => ({
         id: Number(row.id), year: Number(row.year), title: String(row.title || ''),
-        score: row.pb_history_score == null ? null : Number(row.pb_history_score),
+        score: row.final_score == null ? null : Number(row.final_score),
         placement: row.placement == null ? null : Number(row.placement),
         rating: Number(row.cnt || 0) > 0 && row.avg_rating != null ? Number(row.avg_rating) : null,
         round: row.pb_history_round || null
