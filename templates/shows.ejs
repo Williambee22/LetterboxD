@@ -1299,9 +1299,16 @@
              const poster = row?.poster_url || POSTER_FALLBACK;
              const avg = row?.avg_rating != null ? Number(row.avg_rating) : (row?.avg != null ? Number(row.avg) : 0);
              const pct = Math.max(0, Math.min(1, avg / 5));
-             const hue = avg <= 4.5
-               ? 60 * Math.pow(avg / 5, 1.338)
-               : 60 * Math.pow(avg / 5, 1.338) + 15 * Math.pow((avg - 4.5) / 0.5, 2); 
+             let hue;
+
+             if (avg <= 2.00) {
+               hue = 10 * Math.pow(avg / 2.00, 1.8);
+             } else if (avg <= 4.25) {
+               hue = 10 + 50 * Math.pow((avg - 2.00) / 2, 0.75);
+             } else {
+               hue = 60 + 12 * Math.pow((avg - 4.25) / 0.75, 1.6);
+             }
+            
              const color = `hsl(${hue}, 100%, 50%)`;
              const myRatingHalf = row?.my_rating_half != null ? Number(row.my_rating_half) : null;
              const hasMyReview = Number(row?.has_review || 0) === 1;
