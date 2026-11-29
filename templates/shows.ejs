@@ -1311,12 +1311,12 @@
              
              const color = `hsl(${hue}, 100%, 50%)`;
 
-             // Start a visible golden glow at 4.25 and increase it through 5.00.
+             // Glow starts at zero at 4.25, then builds continuously to maximum at 5.00.
              const glowProgress = Math.max(0, Math.min(1, (avg - 4.25) / 0.75));
-             const glowFilter = avg >= 4.25
-               ? `drop-shadow(0 0 ${4 + glowProgress * 8}px ${color})
-                  drop-shadow(0 0 ${10 + glowProgress * 18}px ${color})
-                  drop-shadow(0 0 ${18 + glowProgress * 30}px hsla(48, 100%, 55%, ${0.30 + glowProgress * 0.35}))`
+             const glowFilter = glowProgress > 0
+               ? `drop-shadow(0 0 ${glowProgress * 12}px ${color})
+                  drop-shadow(0 0 ${glowProgress * 28}px hsla(48, 100%, 55%, ${glowProgress * 0.75}))
+                  drop-shadow(0 0 ${glowProgress * 52}px hsla(48, 100%, 55%, ${glowProgress * 0.55}))`
                : "none";
 
              const myRatingHalf = row?.my_rating_half != null ? Number(row.my_rating_half) : null;
