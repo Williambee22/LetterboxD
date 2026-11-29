@@ -1304,12 +1304,33 @@
              if (avg <= 2.00) {
                hue = 10 * Math.pow(avg / 2.00, 1.8);
              } else if (avg <= 4.25) {
-               hue = 10 + 50 * Math.pow((avg - 2.00) / 2, 0.75);
+               hue = 10 + 50 * Math.pow((avg - 2.00) / 2.25, 0.75);
              } else {
-               hue = 60 + 12 * Math.pow((avg - 4.25) / 0.75, 1.6);
+               hue = 60;
              }
-            
+             
              const color = `hsl(${hue}, 100%, 50%)`;
+
+             // Add a progressively stronger golden glow from 4.35 to 5.00.
+             const glowStrength = Math.max(0, Math.min(1, (avg - 4.35) / 0.65));
+             const baseTextShadow =
+               "-0.3px -0.3px 0 #000, " +
+               "0.3px -0.3px 0 #000, " +
+               "-0.3px 0.3px 0 #000, " +
+               "0.3px 0.3px 0 #000, " +
+               "0 0 4px rgba(0,0,0,0.9)";
+
+             const glowTextShadow = glowStrength > 0
+               ? [
+                   `0 0 ${Math.round(6 + 14 * glowStrength)}px rgba(255, 210, 55, ${(0.18 + 0.42 * glowStrength).toFixed(2)})`,
+                   `0 0 ${Math.round(14 + 24 * glowStrength)}px rgba(255, 185, 0, ${(0.08 + 0.30 * glowStrength).toFixed(2)})`
+                 ].join(", ")
+               : "";
+
+             const ratingTextShadow = [baseTextShadow, glowTextShadow]
+               .filter(Boolean)
+               .join(", ");
+
              const myRatingHalf = row?.my_rating_half != null ? Number(row.my_rating_half) : null;
              const hasMyReview = Number(row?.has_review || 0) === 1;
         %>
@@ -1339,7 +1360,7 @@
               <% } %>
 
               <% if (row.cnt > 0) { %>
-                <div class="tile_rating" style="color: hsl(<%= hue %>, 100%, 50%); text-shadow: -0.3px -0.3px 0 #000, 0.3px -0.3px 0 #000, -0.3px 0.3px 0 #000, 0.3px 0.3px 0 #000, 0 0 4px rgba(0,0,0,0.9);"><span class="tile_star">★</span> <%= avg.toFixed(2) %></div>
+                <div class="tile_rating" style="color: <%= color %>; text-shadow: <%= ratingTextShadow %>;"><span class="tile_star">★</span> <%= avg.toFixed(2) %></div>
     
                 <div
                   class="muted small"
