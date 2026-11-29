@@ -1311,32 +1311,12 @@
              
              const color = `hsl(${hue}, 100%, 50%)`;
 
-             // Add a progressively stronger golden glow from 4.35 to 5.00.
-             const glowStrength = Math.max(0, Math.min(1, (avg - 4.35) / 0.65));
-             const baseTextShadow =
-               "-0.3px -0.3px 0 #000, " +
-               "0.3px -0.3px 0 #000, " +
-               "-0.3px 0.3px 0 #000, " +
-               "0.3px 0.3px 0 #000, " +
-               "0 0 4px rgba(0,0,0,0.9)";
-
-             const glowTextShadow = glowStrength > 0
-               ? [
-                   `0 0 ${Math.round(6 + 14 * glowStrength)}px rgba(255, 210, 55, ${(0.18 + 0.42 * glowStrength).toFixed(2)})`,
-                   `0 0 ${Math.round(14 + 24 * glowStrength)}px rgba(255, 185, 0, ${(0.08 + 0.30 * glowStrength).toFixed(2)})`
-                 ].join(", ")
-               : "";
-
-             const ratingTextShadow = [baseTextShadow, glowTextShadow]
-               .filter(Boolean)
-               .join(", ");
-
-             // Apply the glow to the rendered rating itself, not just its text outline.
-             const ratingGlowFilter = glowStrength > 0
-               ? [
-                   `drop-shadow(0 0 ${Math.round(5 + 10 * glowStrength)}px rgba(255, 215, 70, ${(0.35 + 0.55 * glowStrength).toFixed(2)}))`,
-                   `drop-shadow(0 0 ${Math.round(10 + 18 * glowStrength)}px rgba(255, 170, 0, ${(0.20 + 0.45 * glowStrength).toFixed(2)}))`
-                 ].join(" ")
+             // Start a visible golden glow at 4.25 and increase it through 5.00.
+             const glowProgress = Math.max(0, Math.min(1, (avg - 4.25) / 0.75));
+             const glowFilter = avg >= 4.25
+               ? `drop-shadow(0 0 ${4 + glowProgress * 8}px ${color})
+                  drop-shadow(0 0 ${10 + glowProgress * 18}px ${color})
+                  drop-shadow(0 0 ${18 + glowProgress * 30}px hsla(48, 100%, 55%, ${0.30 + glowProgress * 0.35}))`
                : "none";
 
              const myRatingHalf = row?.my_rating_half != null ? Number(row.my_rating_half) : null;
@@ -1368,7 +1348,20 @@
               <% } %>
 
               <% if (row.cnt > 0) { %>
-                <div class="tile_rating" style="color: <%= color %>; text-shadow: <%= ratingTextShadow %>; filter: <%= ratingGlowFilter %>; -webkit-filter: <%= ratingGlowFilter %>;"><span class="tile_star">★</span> <%= avg.toFixed(2) %></div>
+                <div
+                  class="tile_rating"
+                  style="
+                    color: <%= color %>;
+                    text-shadow:
+                      -0.3px -0.3px 0 #000,
+                       0.3px -0.3px 0 #000,
+                      -0.3px  0.3px 0 #000,
+                       0.3px  0.3px 0 #000,
+                       0 0 4px rgba(0,0,0,0.9);
+                    filter: <%= glowFilter %>;
+                    -webkit-filter: <%= glowFilter %>;
+                  "
+                ><span class="tile_star">★</span> <%= avg.toFixed(2) %></div>
     
                 <div
                   class="muted small"
