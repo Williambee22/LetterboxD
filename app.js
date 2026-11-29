@@ -734,6 +734,8 @@ function createApp() {
 
 
   
+  require('./pressboxd_redesign').mountStyles(app);
+
   app.use(session({
     store: sessionStore,
   
@@ -1510,6 +1512,8 @@ function createApp() {
     }
   });
   
+  require('./season_routes')(app, {getConn, dbx, normalizeRow, posterUrlForShow, showHistory});
+
   app.get('/', (_req, res) => res.redirect('/shows'));
   app.get('/register', (_req, res) => res.render('auth_register'));
 
