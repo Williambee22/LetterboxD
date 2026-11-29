@@ -670,6 +670,7 @@
     }
 
   </style>
+  <link rel="stylesheet" href="/static/pb-corps-graphs.css?v=1">
 </head>
 
 <%
@@ -970,6 +971,29 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="panel pb-corps-history" aria-labelledby="pb-history-title">
+      <div class="pb-history-heading">
+        <h2 id="pb-history-title">Historical Progression</h2>
+        <div class="pb-history-tabs" role="tablist" aria-label="Historical progression metric">
+          <button type="button" id="pb-tab-score" role="tab" aria-selected="true" aria-controls="pb-history-chart" data-metric="score">Final Score</button>
+          <button type="button" id="pb-tab-placement" role="tab" aria-selected="false" aria-controls="pb-history-chart" tabindex="-1" data-metric="placement">Placement</button>
+          <button type="button" id="pb-tab-rating" role="tab" aria-selected="false" aria-controls="pb-history-chart" tabindex="-1" data-metric="rating">Community Rating</button>
+        </div>
+      </div>
+      <div id="pb-history-chart" role="tabpanel" aria-labelledby="pb-tab-score" tabindex="0"></div>
+      <div id="pb-history-detail" aria-live="polite"></div>
+      <div id="pb-history-note" class="muted small"></div>
+      <% const pbHistoryRows = safeRows.map(row => ({
+        id: Number(row.id), year: Number(row.year), title: String(row.title || ''),
+        score: row.pb_history_score == null ? null : Number(row.pb_history_score),
+        placement: row.placement == null ? null : Number(row.placement),
+        rating: Number(row.cnt || 0) > 0 && row.avg_rating != null ? Number(row.avg_rating) : null,
+        round: row.pb_history_round || null
+      })); %>
+      <script type="application/json" id="pb-history-data"><%- JSON.stringify(pbHistoryRows).replace(/</g, '\\u003c') %></script>
+      <noscript>Enable JavaScript to view historical graphs.</noscript>
     </section>
 
     <div class="corpsShowsHeader">
@@ -1315,5 +1339,6 @@
     })();
   </script>
 
+  <script defer src="/static/pb-corps-graphs.js?v=1"></script>
 </body>
 </html>
