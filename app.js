@@ -1940,6 +1940,8 @@ app.get('/corps/:corps_name', async (req, res, next) => {
             conn,
             Number(showRow.id)
           );
+        showRow.pb_history_round =
+          historicalData?.championship_round || null;
       
         const historicalPlacement =
           Number(historicalData?.placement);
