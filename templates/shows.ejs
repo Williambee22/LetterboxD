@@ -1331,6 +1331,14 @@
                .filter(Boolean)
                .join(", ");
 
+             // Apply the glow to the rendered rating itself, not just its text outline.
+             const ratingGlowFilter = glowStrength > 0
+               ? [
+                   `drop-shadow(0 0 ${Math.round(5 + 10 * glowStrength)}px rgba(255, 215, 70, ${(0.35 + 0.55 * glowStrength).toFixed(2)}))`,
+                   `drop-shadow(0 0 ${Math.round(10 + 18 * glowStrength)}px rgba(255, 170, 0, ${(0.20 + 0.45 * glowStrength).toFixed(2)}))`
+                 ].join(" ")
+               : "none";
+
              const myRatingHalf = row?.my_rating_half != null ? Number(row.my_rating_half) : null;
              const hasMyReview = Number(row?.has_review || 0) === 1;
         %>
@@ -1360,7 +1368,7 @@
               <% } %>
 
               <% if (row.cnt > 0) { %>
-                <div class="tile_rating" style="color: <%= color %>; text-shadow: <%= ratingTextShadow %>;"><span class="tile_star">★</span> <%= avg.toFixed(2) %></div>
+                <div class="tile_rating" style="color: <%= color %>; text-shadow: <%= ratingTextShadow %>; filter: <%= ratingGlowFilter %>; -webkit-filter: <%= ratingGlowFilter %>;"><span class="tile_star">★</span> <%= avg.toFixed(2) %></div>
     
                 <div
                   class="muted small"
