@@ -734,6 +734,7 @@ function createApp() {
 
 
   
+  require('./pressboxd_layout').mount(app);
   app.use(session({
     store: sessionStore,
   
@@ -1510,6 +1511,7 @@ function createApp() {
     }
   });
   
+  require('./season_routes')(app, {getConn, dbx, normalizeRow, posterUrlForShow, showHistory});
   app.get('/', (_req, res) => res.redirect('/shows'));
   app.get('/register', (_req, res) => res.render('auth_register'));
 
@@ -1957,6 +1959,13 @@ app.get('/corps/:corps_name', async (req, res, next) => {
       }
 
       showRow.placement = placement;
+      // Read-only historical progression: never fetch external results while rendering.
+      try {
+        const h = showHistory.getCachedHistoricalShowData(conn, Number(showRow.id));
+        const n = h?.final_score == null ? null : Number(h.final_score);
+        showRow.pb_history_score = n !== null && Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
+        showRow.pb_history_round = h?.championship_round || null;
+      } catch (_) { showRow.pb_history_score = null; showRow.pb_history_round = null; }
     }
 
     // Newest season first. Within a season, order by Finals placement.
