@@ -13,6 +13,9 @@
     <nav><a href="/betting">← Back to Bets</a> <a href="/betsadmin/sync">DCI Sync & Replay</a><a href="/betsadmin/events">Manage Competitions</a><a href="/predictions">Back to Pressboxd</a></nav>
   </header>
   <main class="ba-main">
+  <link rel="stylesheet" href="/static/betting_futures.css?v=1">
+  <section id="pb-futures" data-admin="1" aria-label="Championship Futures Administration"></section>
+  <script defer src="/static/betting_futures.js?v=1"></script>
     <div class="ba-heading"><div><span class="ba-kicker">ADMINISTRATOR ONLY</span><h1>💎 Gems Management</h1><p>Add or remove Gems from any user. Existing balances are never reset.</p></div></div>
     <% if (notice) { %><div class="ba-alert ba-ok"><%= notice %></div><% } %>
     <% if (error) { %><div class="ba-alert ba-error"><%= error %></div><% } %>
