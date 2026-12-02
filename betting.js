@@ -106,6 +106,7 @@ module.exports = function mountBetting(app, getConn) {
   withDb(dciSync.init);
   withDb(noScore.init);
   withDb(parlays.init);
+  require('./betting_futures')(app, getConn);
   function wallet(db, uid) { db.prepare('INSERT OR IGNORE INTO pb_betting_wallets(user_id,balance) VALUES (?,200)').run(uid); return db.prepare('SELECT balance FROM pb_betting_wallets WHERE user_id=?').get(uid).balance; }
   // Existing wallets are intentionally retained; only NEW wallets begin with 200 Gems.
   const loggedIn=(req,res,next)=>req.session?.uid?next():res.redirect('/login?next=%2Fbetting');
