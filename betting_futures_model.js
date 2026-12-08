@@ -34,28 +34,14 @@ function project(rows,{season,finalDate,asOf,roster=[],canonical=s=>String(s).to
  factors.push({name:'Historical winners',weight:.05,estimate:priorWinner});line=clamp(line,Math.max(0,leader-.75),Math.min(100,leader+.75));
  const remaining=Math.max(0,day(finalDate)-day(asOf));const sigma=clamp(.25+remaining*.012,.25,1.4);return {line:Math.round(line*1000)/1000,contenders:top,factors,historicalSeasons:fields.map(p=>p[0].year),sigma};
 }
-const choices={
-  far_less:-.4,
-  mid_less:-.2,
-  less:0,
-  more:0,
-  mid_more:.2,
-  far_more:.4
-};
+const choices={far_less:-.4,mid_less:-.2,less:0,more:0,mid_more:.2,far_more:.4};
 const threshold=(line,c)=>Math.round((line+choices[c])*1000)/1000;
 const isUnder=c=>c==='less'||c==='mid_less'||c==='far_less';
 function outcome(actual,t,c){const d=Math.round(actual*1000)-Math.round(t*1000);return d===0?'push':(isUnder(c)?d<0:d>0)?'won':'lost';}
 function decimal(o){return 1+(o>0?o/100:100/Math.abs(o));}
 function payout(stake,o){return Math.floor(stake*2*decimal(o)+1e-8);}
 function quotes(line,sigma,wagers){return Object.keys(choices).map(c=>{const t=threshold(line,c);const base=choices[c]===0?.5:1/(1+Math.exp(Math.abs(choices[c])/Math.max(.1,sigma)*1.7));
- // The four choices overlap. Compare each side against its corresponding opposite, not all choices.
- const opposite={
-   less:'more',
-   more:'less',
-   mid_less:'mid_more',
-   mid_more:'mid_less',
-   far_less:'far_more',
-   far_more:'far_less'
- }[c];
+ // The six choices overlap. Compare each side against its corresponding opposite, not all choices.
+ const opposite={less:'more',more:'less',mid_less:'mid_more',mid_more:'mid_less',far_less:'far_more',far_more:'far_less'}[c];let side=0,opp=0;for(const b of wagers){const w=b.stake*Math.exp(-Math.abs(b.line-line)/.5);if(b.choice===c)side+=w;if(b.choice===opposite)opp+=w;}
  const pressure=(side-opp)/(side+opp+2000);const prob=clamp(base+pressure*.22,.10,.85);const d=Math.max(1.10,.96/prob);const raw=d>=2?(d-1)*100:-100/(d-1);const odds=Math.round(raw/5)*5;return {choice:c,threshold:t,odds:odds===0?100:odds,probability:prob,wagered:wagers.filter(b=>b.choice===c).reduce((s,b)=>s+b.stake,0)};});}
 module.exports={project,quotes,threshold,outcome,payout,finalsName,world,choices};

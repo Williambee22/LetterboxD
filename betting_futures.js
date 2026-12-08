@@ -6,13 +6,29 @@ const now=()=>Math.floor(Date.now()/1000);
 const dateAt=(d,h='00:00:00')=>Date.parse(d+'T'+h+'Z')/1000;
 const dayString=t=>new Date(t*1000).toISOString().slice(0,10);
 function init(db){db.exec(`CREATE TABLE IF NOT EXISTS pb_futures_seasons(season INTEGER PRIMARY KEY,open_ts INTEGER NOT NULL,close_ts INTEGER NOT NULL,final_date TEXT NOT NULL,final_event TEXT NOT NULL,manual INTEGER NOT NULL DEFAULT 0,paused INTEGER NOT NULL DEFAULT 0,max_stake INTEGER NOT NULL DEFAULT 10000,actual REAL,settled_ts INTEGER);
-CREATE TABLE IF NOT EXISTS pb_futures_wagers(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,season INTEGER NOT NULL REFERENCES pb_futures_seasons(season),choice TEXT NOT NULL CHECK(choice IN ('far_less','less','more','far_more')),stake INTEGER NOT NULL CHECK(stake>0),line REAL NOT NULL,threshold REAL NOT NULL,odds INTEGER NOT NULL,potential INTEGER NOT NULL,placed_ts INTEGER NOT NULL,result TEXT NOT NULL DEFAULT 'pending',payout INTEGER NOT NULL DEFAULT 0,request_id TEXT NOT NULL,UNIQUE(user_id,request_id));
+CREATE TABLE IF NOT EXISTS pb_futures_wagers(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,season INTEGER NOT NULL REFERENCES pb_futures_seasons(season),choice TEXT NOT NULL CHECK(choice IN ('far_less','mid_less','less','more','mid_more','far_more')),stake INTEGER NOT NULL CHECK(stake>0),line REAL NOT NULL,threshold REAL NOT NULL,odds INTEGER NOT NULL,potential INTEGER NOT NULL,placed_ts INTEGER NOT NULL,result TEXT NOT NULL DEFAULT 'pending',payout INTEGER NOT NULL DEFAULT 0,request_id TEXT NOT NULL,UNIQUE(user_id,request_id));
 CREATE INDEX IF NOT EXISTS pb_futures_season_idx ON pb_futures_wagers(season,result);
 CREATE TABLE IF NOT EXISTS pb_futures_projections(id INTEGER PRIMARY KEY AUTOINCREMENT,season INTEGER NOT NULL,line REAL NOT NULL,details TEXT NOT NULL,created_ts INTEGER NOT NULL);`);
  // Add the adjustment without resetting any existing seasons or wagers.
  if (!db.prepare('PRAGMA table_info(pb_futures_seasons)').all().some(c=>c.name==='projection_adjustment')) {
    db.exec('ALTER TABLE pb_futures_seasons ADD COLUMN projection_adjustment REAL NOT NULL DEFAULT 0');
  }
+ // Expand the existing SQLite CHECK constraint without altering locked wagers.
+ db.transaction(() => {
+   const schema=db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='pb_futures_wagers'").get();
+   if (!schema || schema.sql.includes("'mid_less'")) return;
+   const oldSeq=db.prepare("SELECT seq FROM sqlite_sequence WHERE name='pb_futures_wagers'").get()?.seq || 0;
+   db.exec(`
+     CREATE TABLE pb_futures_wagers_new(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,season INTEGER NOT NULL REFERENCES pb_futures_seasons(season),choice TEXT NOT NULL CHECK(choice IN ('far_less','mid_less','less','more','mid_more','far_more')),stake INTEGER NOT NULL CHECK(stake>0),line REAL NOT NULL,threshold REAL NOT NULL,odds INTEGER NOT NULL,potential INTEGER NOT NULL,placed_ts INTEGER NOT NULL,result TEXT NOT NULL DEFAULT 'pending',payout INTEGER NOT NULL DEFAULT 0,request_id TEXT NOT NULL,UNIQUE(user_id,request_id));
+     INSERT INTO pb_futures_wagers_new (id,user_id,season,choice,stake,line,threshold,odds,potential,placed_ts,result,payout,request_id) SELECT id,user_id,season,choice,stake,line,threshold,odds,potential,placed_ts,result,payout,request_id FROM pb_futures_wagers;
+     DROP TABLE pb_futures_wagers;
+     ALTER TABLE pb_futures_wagers_new RENAME TO pb_futures_wagers;
+     CREATE INDEX IF NOT EXISTS pb_futures_season_idx ON pb_futures_wagers(season,result);
+   `);
+   db.prepare("UPDATE sqlite_sequence SET seq=MAX(seq,?) WHERE name='pb_futures_wagers'").run(oldSeq);
+   if(db.prepare('PRAGMA foreign_key_check(pb_futures_wagers)').all().length) throw Error('Futures migration failed foreign key validation');
+ }).immediate();
+
 }
 function events(db,season){return db.prepare(`SELECT e.*,COALESCE(d.local_date,date(e.start_ts,'unixepoch')) local_date,s.lineup_json FROM pb_betting_events e LEFT JOIN pb_dci_event_dates d ON d.event_id=e.id LEFT JOIN pb_dci_event_sources s ON s.event_id=e.id WHERE e.season=? AND e.status!='canceled' ORDER BY local_date`).all(season).filter(e=>e.local_date);}
 function localMidnight(d,zone='America/Indiana/Indianapolis'){const target=Date.parse(d+'T00:00:00Z');let t=target;const f=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});for(let i=0;i<3;i++){const p=Object.fromEntries(f.formatToParts(new Date(t)).map(x=>[x.type,x.value]));t+=target-Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`);}return t/1000;}
