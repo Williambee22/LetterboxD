@@ -34,7 +34,7 @@ function project(rows,{season,finalDate,asOf,roster=[],canonical=s=>String(s).to
  factors.push({name:'Historical winners',weight:.05,estimate:priorWinner});line=clamp(line,Math.max(0,leader-.75),Math.min(100,leader+.75));
  const remaining=Math.max(0,day(finalDate)-day(asOf));const sigma=clamp(.25+remaining*.012,.25,1.4);return {line:Math.round(line*1000)/1000,contenders:top,factors,historicalSeasons:fields.map(p=>p[0].year),sigma};
 }
-const choices={far_less:-.4,mid_less:-.2,less:0,more:0,mid_more:.2,far_more:.4};
+const choices={far_less:-.3,mid_less:-.2,less:0,more:0,mid_more:.2,far_more:.3};
 const threshold=(line,c)=>Math.round((line+choices[c])*1000)/1000;
 const isUnder=c=>c==='less'||c==='mid_less'||c==='far_less';
 function outcome(actual,t,c){const d=Math.round(actual*1000)-Math.round(t*1000);return d===0?'push':(isUnder(c)?d<0:d>0)?'won':'lost';}
