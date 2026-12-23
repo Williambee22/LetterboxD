@@ -97,13 +97,13 @@ select{max-width:min(100%,850px)}.stats{display:flex;flex-wrap:wrap;gap:12px}.st
 <%}%>
 </div>
 <div class="card">
-<h2>Staff change — preseason model</h2>
-<p>Private admin estimate in overall-score points. Positive values raise the projection, negative values lower it. Adjustments apply to each corps' <strong>first and second competitions</strong>, including earlier official competitions with a date but no published time. Caption adjustments scale with their maximum point values. The Finals Winning Score projection also uses 25% of the adjustment in its preseason corps estimate, with reduced influence after the first scored competition and no direct staff adjustment after the second.</p>
+<h2>Staff change — opening strength and seasonal growth</h2>
+<p>Private, season-wide estimate in overall-score points. The saved amount informs the opening projection; after official scores arrive it affects only expected growth, not a flat addition or deduction to each result. A −0.600 setting initially implies 1.5% slower expected growth, before the influence fades as results arrive. If observed growth does not support the estimate, the projections use the normal results-based model. By five distinct scored dates the growth prior is removed. Finals projections use the same growth prior, not a fixed score adjustment. Caption projections scale naturally with their expected growth.</p>
 <p>Saving may refresh previously generated but unopened lines with no wagers. Posted lines with wagers or already-open betting windows stay locked. Current projections are recalculated independently.</p>
 <% if(participants.length){%>
-<div class="table"><table><thead><tr><th>Corps</th><th>Show #</th><th>Current staff effect</th><th>New effect (points)</th><th>Admin action</th></tr></thead><tbody>
+<div class="table"><table><thead><tr><th>Corps</th><th>Show #</th><th>Saved staff estimate</th><th>New estimate (points)</th><th>Admin action</th></tr></thead><tbody>
 <% participants.forEach(name=>{ const rank=staffRanks.get(name); %><tr>
-<td><%=name%></td><td><%=rank==null?'Unknown':rank%> <%=rank!=null && rank>2?'(inactive for this show)':''%></td>
+<td><%=name%></td><td><%=rank==null?'Unknown':rank%></td>
 <td class="num"><%=Number(staffChanges.get(name)||0).toFixed(3)%></td>
 <td colspan="2"><form method="post" action="/betsadmin/lines/staff" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="event_id" value="<%=selected.id%>"><input type="hidden" name="corps" value="<%=name%>">
