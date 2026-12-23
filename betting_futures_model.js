@@ -1,8 +1,7 @@
 'use strict';
 const day = s => Date.parse(s+'T12:00:00Z')/86400000;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-// Opening-show staff estimates are a limited prior, not a permanent score offset.
-const STAFF_FINALS_WEIGHT=.25;
+const staff=require('./betting_staff');
 const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const median=a=>{a=[...a].sort((x,y)=>x-y);return a.length?(a[(a.length-1)>>1]+a[a.length>>1])/2:null};
 const world=r=>/^world(?:\s*class)?$/i.test(String(r.cls||'').trim());
@@ -20,21 +19,29 @@ function project(rows,{season,finalDate,asOf,roster=[],canonical=s=>String(s).to
  const finalsByCorps=new Map();for(const p of fields)for(const r of p){const k=canonical(r.corps);if(!finalsByCorps.has(k))finalsByCorps.set(k,[]);finalsByCorps.get(k).push(r)}
  const names=new Map();for(const x of (roster.length?roster:prior.map(r=>r.corps)))names.set(canonical(x),x);
  const current=data.filter(r=>+r.year===season);for(const r of current)names.set(canonical(r.corps),r.corps);
+ // Preseason finals growth comes from the corps' own historical opening-to-finals
+ // improvement, with the historical field as a fallback for sparse corps histories.
+ const seasonGrowth=f=>{
+  const opening=historical.filter(r=>+r.year===+f.year&&canonical(r.corps)===canonical(f.corps)&&
+    day(f.date)-day(r.date)>=10&&day(f.date)-day(r.date)<=65).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  return opening?Math.max(0,score(f)-score(opening)):null;
+ };
+ let fieldGain;
  const predictions=[];
  for(const [k,name] of names){const past=finalsByCorps.get(k)||[];const own=current.filter(r=>canonical(r.corps)===k).sort((a,b)=>b.date.localeCompare(a.date));const latest=own[0];let baseline=past.length?past.reduce((s,r)=>s+score(r)*Math.pow(.7,season-1-r.year),0)/past.reduce((s,r)=>s+Math.pow(.7,season-1-r.year),0):null;
  if(!latest&&baseline==null)continue;
- // Apply the reduced staff estimate only to the historical baseline. The existing
- // confidence blend naturally reduces it after one scored show; two actual results
- // replace this private prior entirely, avoiding double-counting staff effects.
- const scoredCompetitions=new Set(own.map(r=>r.date+'|'+(r.event_id||''))).size;
- if(baseline!=null&&scoredCompetitions<2){
-  const adjustment=Number(staffEffect(name)||0);
-  if(Number.isFinite(adjustment))baseline=clamp(baseline+STAFF_FINALS_WEIGHT*adjustment,0,100);
+ const adjustment=Number(staffEffect(name)||0);
+ const staffPrior=staff.growthPrior(adjustment,{rows:data,season,corps:name,cls:'World Class'});
+ // No fixed finals offset: the prior changes the expected amount of improvement.
+ if(!latest&&baseline!=null&&staffPrior.rate){
+  const ownGain=median(past.map(seasonGrowth).filter(v=>v!=null));
+  if(ownGain==null&&fieldGain===undefined)fieldGain=median(fields.flat().map(seasonGrowth).filter(v=>v!=null))??0;
+  baseline=clamp(baseline+(ownGain??fieldGain??0)*staffPrior.rate,0,100);
  }
  let estimate=baseline, samples=0;
  if(latest){const remaining=Math.max(0,day(finalDate)-day(latest.date));const ownDeltas=[],peerDeltas=[];
  for(const panel of fields){for(const f of panel){const fk=canonical(f.corps);const candidates=historical.filter(r=>+r.year===+f.year&&canonical(r.corps)===fk&&r.date<=f.date).map(r=>({r,gap:Math.abs((day(f.date)-day(r.date))-remaining)})).sort((a,b)=>a.gap-b.gap);if(!candidates.length||candidates[0].gap>14)continue;const d=score(f)-score(candidates[0].r);if(fk===k)ownDeltas.push(d);if(Math.abs(score(candidates[0].r)-score(latest))<=5)peerDeltas.push(d);}}
- const peer=median(peerDeltas), individual=median(ownDeltas);const w=ownDeltas.length/(ownDeltas.length+3);const growth=peer==null?(individual??Math.max(0,remaining*.3)):(w*(individual??peer)+(1-w)*peer);samples=ownDeltas.length+peerDeltas.length;const observed=score(latest)+growth;const confidence=clamp(.50+own.length*.035+(45-remaining)*.008,.40,.96);estimate=baseline==null?observed:confidence*observed+(1-confidence)*baseline;
+ const peer=median(peerDeltas), individual=median(ownDeltas);const w=ownDeltas.length/(ownDeltas.length+3);const growth=peer==null?(individual??Math.max(0,remaining*.3)):(w*(individual??peer)+(1-w)*peer);samples=ownDeltas.length+peerDeltas.length;const observed=score(latest)+growth+Math.max(0,growth)*staffPrior.rate;const confidence=clamp(.50+own.length*.035+(45-remaining)*.008,.40,.96);estimate=baseline==null?observed:confidence*observed+(1-confidence)*baseline;
  }
  predictions.push({corps:name,score:clamp(estimate,0,100),lastScore:latest?score(latest):null,lastDate:latest?.date||null,samples});}
  predictions.sort((a,b)=>b.score-a.score);const top=predictions.slice(0,12);if(top.length<12)return null;

@@ -283,6 +283,13 @@ function makeMarkets({eventId,startTs,season,lineup,asOfDate,db,eventDate,includ
     const seasonRows=data.filter(r=>r.year===Number(season)&&r.cls===cls&&canonicalCorps(r.corps)===canonicalCorps(corps)).sort((a,b)=>b.date.localeCompare(a.date));
     const previous=seasonRows[0]||null;
     const showNumber=scheduledShowNumber(db,{eventId,startTs,season:Number(season),corps,eventDate:day,rows:data});
+    // The entered score adjustment is an opening estimate, then a temporary growth-rate prior.
+    const staffAdjustment=db&&typeof db.prepare==='function'?staff.value(db,Number(season),corps):0;
+    const staffPrior=staff.growthPrior(staffAdjustment,{rows:data,season:Number(season),corps,cls});
+    const openingDate=staffAdjustment&&!staffPrior.scored?staff.firstScheduledDate(db,{
+      eventId,startTs:Number(startTs),season:Number(season),corps,eventDate:day
+    }):day;
+    const daysFromOpening=Math.max(0,(Date.parse(day+'T12:00:00Z')-Date.parse(openingDate+'T12:00:00Z'))/86400000)||0;
     // Discover supported metrics across recent records, not one incomplete recap.
     const metrics=new Set(['Overall']);
     const captionMetrics=new Set();
@@ -301,9 +308,21 @@ function makeMarkets({eventId,startTs,season,lineup,asOfDate,db,eventDate,includ
         season:Number(season),cls,corps,metric,targetDate:day,showNumber}):null;
       const p=applyEarlySeasonComparison(base,reference,showNumber);
       const max=metric==='Overall'?100:metric==='General Effect'?40:['Visual','Music'].includes(metric)?30:20;
-      const preseasonEffect=staff.staffEffect(db,{season:Number(season),corps,eventId,
-        startTs:Number(startTs),eventDate:day,metric,max});
-      const raw=clamp(p.value+preseasonEffect,0,max);
+      let staffEffect=0;
+      if(staffAdjustment){
+        if(metricPrevious){
+          // Actual scores replace the opening-score estimate. Only future growth is adjusted.
+          const expectedGrowth=Math.max(0,base.value-metricValue(metricPrevious,metric));
+          staffEffect=expectedGrowth*staffPrior.rate;
+        }else if(!staffPrior.scored){
+          // Before any official scores, the opening-strength prior fades for later scheduled
+          // competitions and the growth prior applies to expected improvement since the opener.
+          const openingWeight=Math.pow(.65,Math.max(0,showNumber-1));
+          staffEffect=staffAdjustment*(max/100)*openingWeight+
+            Math.max(0,(base.dailyGrowth??0)*daysFromOpening)*staffPrior.rate;
+        }
+      }
+      const raw=clamp(p.value+staffEffect,0,max);
       // Captions end .025 or .075; aggregate lines round up to .025.
       const individual=metric!=='Overall' && captionMetrics.has(metric);
       const line=individual ? individualCaptionLine(raw,max) : ceilCategoryTotal(raw,max);

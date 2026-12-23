@@ -85,13 +85,17 @@ function projections(db,event,markets) {
 }
 function refreshUnopenedSeason(db,season) {
   let updated=0;
-  const events=db.prepare(`SELECT * FROM pb_betting_events WHERE season=? AND status='scheduled' AND start_ts>unixepoch()
-    AND source_url LIKE 'https://www.dci.org/%' ORDER BY start_ts,id`).all(season);
+  const events=db.prepare(`SELECT * FROM pb_betting_events e WHERE season=? AND status='scheduled' AND start_ts>unixepoch()
+    AND source_url LIKE 'https://www.dci.org/%'
+    AND EXISTS(SELECT 1 FROM pb_betting_markets m WHERE m.event_id=e.id AND m.status='active')
+    ORDER BY start_ts,id`).all(season);
   const now=Math.floor(Date.now()/1000);
+  const hasEntryLegs=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pb_betting_entry_legs'").get();
   for(const event of events) {
     if(openingForEvent(db,event)<=now)continue;
     const used=db.prepare(`SELECT 1 FROM pb_betting_bets b JOIN pb_betting_markets m ON m.id=b.market_id WHERE m.event_id=? LIMIT 1`).get(event.id);
-    if(used)continue;
+    const entryUsed=hasEntryLegs&&db.prepare("SELECT 1 FROM pb_betting_entry_legs l JOIN pb_betting_markets m ON m.id=l.market_id WHERE m.event_id=? LIMIT 1").get(event.id);
+    if(used||entryUsed)continue;
     const source=db.prepare('SELECT lineup_json FROM pb_dci_event_sources WHERE event_id=?').get(event.id);
     let lineup=[];
     try{lineup=JSON.parse(source?.lineup_json||'[]')}catch{}
@@ -99,9 +103,10 @@ function refreshUnopenedSeason(db,season) {
     const localDate=db.prepare('SELECT local_date FROM pb_dci_event_dates WHERE event_id=?').get(event.id)?.local_date;
     const projected=lines.makeMarkets({eventId:event.id,startTs:event.start_ts,season:event.season,
       lineup,db,eventDate:localDate});
-    const set=db.prepare(`UPDATE pb_betting_markets SET line=? WHERE id=? AND status='active'
-      AND NOT EXISTS(SELECT 1 FROM pb_betting_bets WHERE market_id=pb_betting_markets.id)`);
-    for(const p of projected)updated+=set.run(p.line,p.id).changes;
+    const set=db.prepare(`UPDATE pb_betting_markets SET line=? WHERE id=? AND status='active' AND line IS NOT ?
+      AND NOT EXISTS(SELECT 1 FROM pb_betting_bets WHERE market_id=pb_betting_markets.id)
+      ${hasEntryLegs?'AND NOT EXISTS(SELECT 1 FROM pb_betting_entry_legs WHERE market_id=pb_betting_markets.id)':''}`);
+    for(const p of projected)updated+=set.run(p.line,p.id,p.line).changes;
   }
   return updated;
 }

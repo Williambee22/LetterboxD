@@ -5,6 +5,7 @@ const cheerio = require('cheerio');
 const lines = require('./betting_lines');
 const {openingForEvent} = require('./betting_window');
 const parlays = require('./betting_parlays');
+const bettingAdmin = require('./betting_admin_controls');
 const HISTORY = require('./pressboxd_history_2022.json').records;
 const ROOT = 'https://www.dci.org';
 const NOW = () => Math.floor(Date.now()/1000);
@@ -431,12 +432,14 @@ function storeVerified(db,ev,results){
   const stmt=db.prepare(`INSERT INTO pb_dci_verified_scores(event_slug,season,date,event_name,corps,corps_key,cls,total,groups_json,captions_json,source_url)
     VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(event_slug,cls,corps_key) DO UPDATE SET total=excluded.total,groups_json=excluded.groups_json,captions_json=excluded.captions_json,verified_ts=unixepoch()`);
   for(const r of results){
-    const old=db.prepare('SELECT total FROM pb_dci_verified_scores WHERE event_slug=? AND cls=? AND corps_key=?').get(slug,r.cls,lines.canonicalCorps(r.corps));
+    const old=db.prepare('SELECT total,groups_json,captions_json FROM pb_dci_verified_scores WHERE event_slug=? AND cls=? AND corps_key=?').get(slug,r.cls,lines.canonicalCorps(r.corps));
     if(old&&Math.abs(old.total-r.total)>0.001 &&
       db.prepare(`SELECT 1 FROM pb_betting_markets WHERE event_id=? AND status='settled' AND corps=? LIMIT 1`).get(ev.id,r.corps)){
       log(db,'scores','warning',`${slug}: ${r.corps} published score changed after settlement; manual reconciliation required`);continue;
     }
-    stmt.run(slug,ev.season,meta.local_date,ev.name,r.corps,lines.canonicalCorps(r.corps),r.cls,r.total,JSON.stringify(r.groups),JSON.stringify(r.captions),`${ROOT}/scores/recap/${slug}/`);count++;
+    const groups=JSON.stringify(r.groups),captions=JSON.stringify(r.captions);
+    stmt.run(slug,ev.season,meta.local_date,ev.name,r.corps,lines.canonicalCorps(r.corps),r.cls,r.total,groups,captions,`${ROOT}/scores/recap/${slug}/`);
+    if(!old||old.total!==r.total||old.groups_json!==groups||old.captions_json!==captions)count++;
   }
   return count;
 }
@@ -489,7 +492,8 @@ async function checkScores(db,{dryRun=false}={}){
     AND NOT EXISTS (SELECT 1 FROM pb_betting_no_score_events n WHERE n.event_id=e.id)
     ORDER BY start_ts LIMIT 60`).all(now,now-45*86400);
   const settlementEnabled=process.env.DCI_AUTO_SETTLE_ENABLED==='true';
-  let checked=0,matched=0,verified=0,settled=0,betsPaid=0,payoutGems=0;const errors=[];
+  let checked=0,matched=0,verified=0,settled=0,betsPaid=0,payoutGems=0,refreshedLines=0;const errors=[];
+  const changedSeasons=new Set();
   for(const ev of events){
     checked++;const slug=eventSlug(ev.source_url);
     try {
@@ -506,18 +510,25 @@ async function checkScores(db,{dryRun=false}={}){
       verified+=agreed.length;
       if(dryRun)continue;
       const out=db.transaction(()=>{
-        storeVerified(db,ev,agreed);
+        const scoreChanges=storeVerified(db,ev,agreed);
         const results=settlementEnabled?settleVerifiedMarkets(db,ev,agreed):{settled:0,betsPaid:0,payoutGems:0};
         const remaining=db.prepare("SELECT count(*) AS n FROM pb_betting_markets WHERE event_id=? AND status='active'").get(ev.id).n;
         // Grading multi-pick entries is independent of legacy single bet settlement.
         if(settlementEnabled)parlays.settlePending(db);
         if(!remaining)db.prepare("UPDATE pb_betting_events SET status='completed' WHERE id=?").run(ev.id);
-        return results;
+        return {...results,scoreChanges};
       })();
+      if(out.scoreChanges)changedSeasons.add(ev.season);
       settled+=out.settled;betsPaid+=out.betsPaid;payoutGems+=out.payoutGems;
     }catch(e){errors.push(`${slug}: ${e.message}`);}
   }
-  const summary={checked,matched,verified,settled,betsPaid,payoutGems,settlementEnabled,errors};
+  // Fresh official results replace the opening/growth prior in any safely editable
+  // future markets. Refresh once per changed season, not once per verified corps.
+  if(!dryRun)for(const season of changedSeasons){
+    try{refreshedLines+=db.transaction(()=>bettingAdmin.refreshUnopenedSeason(db,season))();}
+    catch(e){errors.push(`Season ${season}: unopened lines refresh: ${e.message}`);}
+  }
+  const summary={checked,matched,verified,settled,betsPaid,payoutGems,refreshedLines,settlementEnabled,errors};
   log(db,'scores',errors.length?'warning':'ok',JSON.stringify({...summary,errors:errors.slice(0,8)}));
   if(!dryRun)stamp(db,'scores');return summary;
 }
