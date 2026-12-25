@@ -724,6 +724,22 @@ function createApp() {
             '<script src="/static/mobile-app.js?v=29"></script>\n</body>'
           );
         }
+                // Global snowflake background
+        if (process.env.PRESSBOXD_WINTER_BACKGROUND !== '0') {
+          if (!output.includes('/static/winter-background.css')) {
+            output = output.replace(
+              /<\/head>/i,
+              '<link rel="stylesheet" href="/static/winter-background.css?v=1">\n</head>'
+            );
+          }
+        
+          if (!output.includes('/static/winter-background.js')) {
+            output = output.replace(
+              /<\/body>/i,
+              '<script defer src="/static/winter-background.js?v=1"></script>\n</body>'
+            );
+          }
+        }
       }
 
       return originalSend(output);
