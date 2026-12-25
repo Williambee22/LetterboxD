@@ -1,0 +1,27 @@
+/* Pressboxd's seasonal wallpaper. It never changes the site's existing colors. */
+body.pb-winter-background-active {
+  isolation: isolate;
+}
+
+#pb-winter-background {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  display: block !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  user-select: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+
+@media print {
+  #pb-winter-background {
+    display: none !important;
+  }
+}
