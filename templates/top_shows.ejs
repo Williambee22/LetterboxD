@@ -255,7 +255,7 @@
   // the later one gets a T- label pointing to the first rank with that same shown score.
   const seenScoreRanks = new Map();
   const rankedRows = safeRows.map((r, i) => {
-    const displayedScore = Number(Number(r.avg_rating || 0).toFixed(2));
+    const displayedScore = Number(Number(r.avg_rating || 0).toFixed(3));
     const rankNumber = i + 1;
 
     let tieRank = null;
@@ -268,7 +268,7 @@
     return {
       ...r,
       _rankNumber: rankNumber,
-      _displayedScore: displayedScore.toFixed(2),
+      _displayedScore: displayedScore.toFixed(3),
       _tieRank: tieRank
     };
   });
