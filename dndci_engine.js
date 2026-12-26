@@ -50,11 +50,14 @@ function makeLobby(code,user,data,now=Date.now()) {
 function member(g,id) {
   const p=g.players.find(p=>p.id===Number(id));
   if (!p) fail('You are not a member of this lobby.',403);
+  requireOpen(g);
   return p;
 }
+function requireOpen(g) { if(g.status==='closed') fail('This lobby is closed.',410); }
 function requireHost(g,id) { if (g.hostId!==Number(id)) fail('Only the lobby host can do that.',403); }
-function requireLobby(g) { if (g.status!=='lobby') fail('This season has already started.',409); }
+function requireLobby(g) { requireOpen(g); if (g.status!=='lobby') fail('This season has already started.',409); }
 function joinLobby(g,user,data) {
+  requireOpen(g);
   if (g.players.some(p=>p.id===identity(user))) return false; // reconnect, even after start
   requireLobby(g);
   if(g.players.length>=MAX_PLAYERS) fail('This lobby is full.',409);
@@ -70,6 +73,13 @@ function leaveLobby(g,id) {
   g.players=g.players.filter(p=>p.id!==Number(id));
   if (!g.players.length) { g.status='closed'; return true; }
   if (g.hostId===Number(id)) g.hostId=g.players[0].id;
+  return true;
+}
+// Closing a lobby is separate from finishing its season. Keep the complete
+// history and recap in the persisted state, including for an early closure.
+function closeLobby(g,id,now=Date.now()) {
+  requireHost(g,id);requireOpen(g);
+  g.closedFrom=g.status;g.closedAt=now;g.status='closed';
   return true;
 }
 function makeJudges(r) {
@@ -245,4 +255,4 @@ function publicSnapshot(g,uid) {
     history:g.history,judges:g.judges,recap:g.recap};
 }
 
-module.exports={CAPTIONS,WEEKS,MAX_PLAYERS,ASSIST_AFTER_MS,rng,GameError,makeLobby,member,joinLobby,editPlayer,leaveLobby,startSeason,resolveEvent,publicSnapshot,totals,ranking,seasonRecap};
+module.exports={CAPTIONS,WEEKS,MAX_PLAYERS,ASSIST_AFTER_MS,rng,GameError,makeLobby,member,joinLobby,editPlayer,leaveLobby,closeLobby,startSeason,resolveEvent,publicSnapshot,totals,ranking,seasonRecap};

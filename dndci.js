@@ -165,6 +165,10 @@ function mount(app,getConn) {
   }
   function write(code,entry,g){
     if(entry.res.writableEnded||entry.res.destroyed){remove(code,entry);return;}
+    if(g.status==='closed'){
+      entry.res.write('event: closed\ndata: '+JSON.stringify({message:'Lobby closed.'})+'\n\n');
+      closeStream(code,entry);return;
+    }
     if(entry.version===g.version)return;
     if(!g.players.some(p=>p.id===entry.uid)){
       entry.res.write('event: revoked\ndata: {}\n\n');closeStream(code,entry);return;
@@ -292,15 +296,16 @@ function mount(app,getConn) {
     if(typeof req.session.save==='function')req.session.save(open);else open();
 
   }));
-  function action(path,fn,leave=false){
+  function action(path,fn,returnOk=false){
     app.post(API+'/:code/'+path,json((req,res,u)=>{
       const code=normalizeCode(req.params.code);
       const g=withDb(db=>mutateRoom(db,code,g=>fn(g,u,req.body||{})));
-      res.json(leave?{ok:true}:game.publicSnapshot(g,u.id));publish(g);
+      res.json(returnOk?{ok:true}:game.publicSnapshot(g,u.id));publish(g);
     },true));
   }
   action('setup',(g,u,b)=>game.editPlayer(g,u,b));
   action('leave',(g,u)=>game.leaveLobby(g,u.id),true);
+  action('close',(g,u)=>game.closeLobby(g,u.id),true);
   action('start',(g,u)=>game.startSeason(g,u.id));
   action('choice',(g,u,b)=>game.resolveEvent(g,u.id,b));
   action('assist',(g,u,b)=>{
