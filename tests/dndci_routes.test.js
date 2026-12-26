@@ -147,7 +147,7 @@ test('HTTP lobby endpoints enforce authentication/CSRF; two directors receive th
     let lastVersion=sa.version;
     let steps=0;
     while(sa.status==='active'){
-      assert(++steps<=20);
+      assert(++steps<=24);
       const who=sa.event&&!sa.event.resolution?sa:sb;
       assert(who.event&&!who.event.resolution);
       await json(who.you,prefix+'/choice',{week:who.week,scenarioId:who.event.id,choiceIndex:0});
@@ -155,7 +155,30 @@ test('HTTP lobby endpoints enforce authentication/CSRF; two directors receive th
       assert.equal(sa.version,sb.version);assert(sa.version>lastVersion);lastVersion=sa.version;
       assert.deepEqual(sa.history,sb.history);
     }
-    assert.equal(sa.history.length,11);assert.equal(sa.status,'finished');
+    assert.equal(sa.history.length,12);assert.equal(sa.status,'revealing');
+    assert.equal(sa.recap,null);assert.deepEqual(sa.ceremony.placements,[]);
+    assert.deepEqual(sa.ceremony,sb.ceremony);
+    assert.equal((await json(2,'/dndci/api/rooms')).rooms[0].status,'revealing');
+    assert.equal((await req(2,prefix+'/reveal',{kind:'placement',place:sa.ceremony.nextPlace})).status,403);
+    assert.equal((await req(1,prefix+'/reveal',{kind:'recap'})).status,409);
+    await json(1,prefix+'/reveal',{kind:'caption',caption:'Percussion'});
+    sa=await a.next();sb=await b.next();
+    assert.deepEqual(sa.ceremony,sb.ceremony);
+    assert.equal(sa.ceremony.captions[0].caption,'Percussion');
+    assert.equal(sa.ceremony.placements.length,0);
+    while(sa.ceremony.nextPlace!==null){
+      const place=sa.ceremony.nextPlace;
+      await json(1,prefix+'/reveal',{kind:'placement',place});
+      sa=await a.next();sb=await b.next();
+      assert.deepEqual(sa.ceremony,sb.ceremony);
+      assert.equal(sa.recap,null);
+      assert.equal((await json(2,prefix+'/state')).ceremony.nextPlace,sa.ceremony.nextPlace);
+      assert.equal((await req(1,prefix+'/reveal',{kind:'placement',place})).status,409);
+    }
+    await json(1,prefix+'/reveal',{kind:'recap'});
+    sa=await a.next();sb=await b.next();
+    assert.deepEqual(sa.recap,sb.recap);
+    assert.equal(sa.history.length,13);assert.equal(sa.status,'finished');
     assert.equal(sa.recap.awards.length,8);
     const refresh=await json(1,prefix+'/state');assert.deepEqual(refresh.recap,sa.recap);
     assert.equal((await json(2,'/dndci/api/rooms')).rooms[0].status,'finished');

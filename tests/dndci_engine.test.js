@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const E=require('../dndci_engine');
-const {SCENARIOS}=require('../dndci_scenarios');
+const {SCENARIOS,OATMEAL}=require('../dndci_scenarios');
 const user=i=>({id:i,username:'Director '+i});
 const setup=i=>({corps:'Corps '+i,show:'Show '+i,buff:E.CAPTIONS[(i-1)%E.CAPTIONS.length]});
 function lobby(n=3) {
@@ -13,6 +13,18 @@ function lobby(n=3) {
 function decide(g,id,random=()=>.5,choiceIndex=1,now=5000){
   const p=g.pending[id];
   return E.resolveEvent(g,+id,{week:g.week,scenarioId:p.scenarioId,choiceIndex},random,now);
+}
+function playToFinals(g,r=()=>.5){
+  while(g.status==='active'){
+    for(const id of Object.keys(g.pending))decide(g,id,r);
+  }
+}
+function finishCeremony(g){
+  while(E.publicSnapshot(g,1).ceremony.nextPlace!==null){
+    const place=E.publicSnapshot(g,1).ceremony.nextPlace;
+    E.reveal(g,1,{kind:'placement',place});
+  }
+  E.reveal(g,1,{kind:'recap'});
 }
 test('32 unique scenarios have exactly three valid choices and valid caption modifiers',()=>{
   assert.equal(SCENARIOS.length,32);
@@ -46,12 +58,11 @@ test('lobby access, unique corps and host restrictions',()=>{
   assert.throws(()=>E.leaveLobby(g,2),/already started/i);
 });
 test('only the host can close a waiting, active or finished lobby; closed seasons cannot resume',()=>{
-  for(const status of ['lobby','active','finished']){
+  for(const status of ['lobby','active','revealing','finished']){
     const g=lobby(2);
     if(status!=='lobby')E.startSeason(g,1,()=>.25,2000);
-    if(status==='finished')while(g.status==='active'){
-      for(const id of Object.keys(g.pending))decide(g,id);
-    }
+    if(['revealing','finished'].includes(status))playToFinals(g);
+    if(status==='finished')finishCeremony(g);
     assert.equal(g.status,status);
     const previous=structuredClone(g);
     assert.throws(()=>E.closeLobby(g,2),{status:403});
@@ -107,16 +118,16 @@ test('ties share the correct competition rank',()=>{
   const rows=E.ranking([p(1),p(2),p(3)],{3:.05});
   assert.deepEqual(rows.map(r=>r.place),[1,1,3]);
 });
-test('complete 12-player seasons produce 11 recaps, valid scores and all eight awards',()=>{
+test('complete 12-player seasons produce 13 recaps, valid scores and all eight awards',()=>{
   for(let run=0;run<40;run++){
     const g=lobby(12);E.startSeason(g,1);
     while(g.status==='active'){
       const w=g.week;
       const assignments=Object.entries(g.pending);
       assert(assignments.length>=1);
-      for(const [id,p] of assignments)E.resolveEvent(g,+id,{week:w,scenarioId:p.scenarioId,choiceIndex:run%3});
+      for(const [id,p] of assignments)E.resolveEvent(g,+id,{week:w,scenarioId:p.scenarioId,choiceIndex:run%(p.choices?.length||3)});
     }
-    assert.equal(g.status,'finished');assert.equal(g.history.length,11);assert.equal(g.history.at(-1).label,'Finals');
+    assert.equal(g.status,'revealing');assert.equal(g.history.length,13);assert.equal(g.history.at(-1).label,'Finals');
     assert.equal(g.recap.awards.length,8);assert(g.recap.champions.length);
     for(const p of g.players)assert.equal(new Set(p.eventIds).size,p.eventIds.length);
     for(const week of g.history)for(const row of week.rows){
@@ -130,6 +141,120 @@ test('complete 12-player seasons produce 11 recaps, valid scores and all eight a
     const stat=g.recap.playerStats[0];
     assert.equal(stat.overallGain,Number((stat.final-stat.opening).toFixed(3)));
     assert.equal(stat.placementGain,stat.openingPlace-stat.finalPlace);
+    finishCeremony(g);
+    assert.equal(g.status,'finished');
     assert.throws(()=>E.startSeason(g,1),/already started/i);
   }
+});
+
+test('modern event odds spread from 5 to 95%, with lower odds producing larger risks and rewards',()=>{
+  const scenario=SCENARIOS[0];
+  const risky=E.randomChoices(scenario,()=>0);
+  const safe=E.randomChoices(scenario,()=>.99999);
+  for(let i=0;i<risky.length;i++){
+    assert.equal(risky[i].chance,5);assert.equal(safe[i].chance,95);
+    for(const k of Object.keys(risky[i].success))assert(risky[i].success[k]>safe[i].success[k]);
+    for(const k of Object.keys(risky[i].failure))assert(risky[i].failure[k]<safe[i].failure[k]);
+  }
+  const g=lobby(2);E.startSeason(g,1,()=>.25,2000);
+  assert.equal(g.seasonWeeks,12);
+  const before=structuredClone(E.publicSnapshot(g,1).event.choices);
+  assert.deepEqual(E.publicSnapshot(g,1).event.choices,before);
+  assert.deepEqual(g.pending[1].choices,before);
+  assert.deepEqual(E.randomChoices(OATMEAL,()=>.99),OATMEAL.choices);
+});
+
+test('bad oatmeal has exact 20% threshold and +.05/-.02 applied to every individual subcaption',()=>{
+  function simulate(randomRoll,takeChance){
+    const g=lobby(1);E.startSeason(g,1,()=>.5,2000);
+    g.players[0].plateauWeek=null;
+    g.pending[1]={scenarioId:OATMEAL.id,choices:E.randomChoices(OATMEAL,()=>.5),choiceIndex:null,roll:null,success:null,assisted:false};
+    const first=()=>{let calls=0;return ()=>calls++===0?randomRoll:.5;};
+    E.resolveEvent(g,1,{week:1,scenarioId:OATMEAL.id,choiceIndex:takeChance?0:1},first(),3000);
+    return g.history[1];
+  }
+  const success=simulate(.19,true),failure=simulate(.20,true),control=simulate(.50,false);
+  assert.equal(success.events[0].roll,20);assert.equal(success.events[0].success,true);
+  assert.equal(failure.events[0].roll,21);assert.equal(failure.events[0].success,false);
+  for(const c of E.CAPTIONS)for(const sub of ['content','achievement']){
+    const base=control.rows[0].captions[c][sub];
+    assert.equal(success.rows[0].captions[c][sub],Number((base+.05).toFixed(2)));
+    assert.equal(failure.rows[0].captions[c][sub],Number((base-.02).toFixed(2)));
+  }
+});
+test('plateau leaves every subcaption unchanged, then rerolls weighted independent surge bonuses each week',()=>{
+  // Force plateau for one director at week 2, so both the live plateau view and
+  // post-week results can be compared to the previous week's scores.
+  const g=lobby(2);E.startSeason(g,1,()=>.25,2000);
+  g.players[0].plateauWeek=2;g.players[1].plateauWeek=null;
+  for(const id of Object.keys(g.pending))decide(g,id,()=>.5);
+  assert.equal(g.week,2);assert(!g.pending[1]);assert(E.publicSnapshot(g,1).plateau);
+  const row=h=>h.rows.find(x=>x.id===1);
+  decide(g,2,()=>.5);
+  assert.deepEqual(row(g.history[1]).captions,row(g.history[2]).captions);
+  assert.equal(row(g.history[1]).total,row(g.history[2]).total);
+  assert.equal(g.history[2].events.find(x=>x.id===1).automatic,true);
+  assert(E.publicSnapshot(g,1).surge);
+  let i=0;const varied=()=>((i++*37)%100)/100;
+  while(g.status==='active'){
+    for(const id of Object.keys(g.pending))decide(g,id,varied);
+  }
+  for(const h of g.history.slice(3)){
+    const surge=h.surges.find(s=>s.id===1);
+    assert.equal(Object.keys(surge.boosts).length,18);
+    for(const v of Object.values(surge.boosts)){assert(v.rolled>=.06&&v.rolled<=.16);assert(v.applied<=v.rolled);}
+  }
+  assert(new Set(Object.values(g.history[3].surges[0].boosts).map(v=>v.rolled)).size>1);
+  const counts=Array(11).fill(0);
+  for(let i=0;i<10000;i++)counts[Math.round(E.surgeRoll(()=>i/10000)*100)-6]++;
+  assert(counts.every((v,i)=>i===0||v<counts[i-1]));
+  assert(counts[10]>0);
+});
+test('all players plateau without getting stuck; existing ten-week seasons keep their rules',()=>{
+  const g=lobby(1);E.startSeason(g,1,()=>0,2000);
+  assert.equal(g.players[0].plateauWeek,2);
+  decide(g,1,()=>.5);
+  assert.equal(g.week,3);assert.deepEqual(g.history[1].rows[0].captions,g.history[2].rows[0].captions);
+  const legacy=lobby(2);E.startSeason(legacy,1,()=>.5,2000);
+  legacy.schema=1;legacy.seasonWeeks=10;
+  for(const p of legacy.players)delete p.plateauWeek;
+  for(const p of Object.values(legacy.pending))delete p.choices;
+  playToFinals(legacy);
+  assert.equal(legacy.history.length,11);assert.equal(legacy.status,'revealing');
+});
+test('Finals reveals are host-only, ordered, tie-aware, and never expose unrevealed final data',()=>{
+  const g=lobby(4);E.startSeason(g,1,()=>.5,2000);
+  playToFinals(g);
+  // Deliberately force a tie and distinct scores to exercise skipped ranks.
+  const rows=g.history.at(-1).rows;
+  rows[0].place=1;rows[0].total=99;
+  rows[1].place=2;rows[1].total=98;
+  rows[2].place=2;rows[2].total=98;
+  rows[3].place=4;rows[3].total=97;
+  g.recap=E.seasonRecap(g.history);
+  let view=E.publicSnapshot(g,1);
+  assert.equal(view.status,'revealing');assert.equal(view.history.length,12);assert.equal(view.recap,null);
+  assert.deepEqual(view.ceremony.placements,[]);assert.deepEqual(view.ceremony.captions,[]);
+  assert.equal(view.ceremony.nextPlace,4);
+  assert.throws(()=>E.reveal(g,2,{kind:'placement',place:4}),{status:403});
+  assert.throws(()=>E.reveal(g,1,{kind:'placement',place:1}),{status:409});
+  assert.throws(()=>E.reveal(g,1,{kind:'recap'}),{status:409});
+  E.reveal(g,1,{kind:'caption',caption:'GE 1'});
+  view=E.publicSnapshot(g,2);
+  assert.equal(view.ceremony.captions[0].rows.length,4);
+  assert(!('total' in view.ceremony.captions[0].rows[0]));
+  assert.equal(view.ceremony.placements.length,0);
+  assert.throws(()=>E.reveal(g,1,{kind:'caption',caption:'GE 1'}),{status:409});
+  E.reveal(g,1,{kind:'placement',place:4});
+  view=E.publicSnapshot(g,2);
+  assert.equal(view.ceremony.nextPlace,2);assert.equal(view.ceremony.placements.length,1);
+  assert(!('captions' in view.ceremony.placements[0]));
+  assert.equal(view.ceremony.placements[0].total,97);
+  E.reveal(g,1,{kind:'placement',place:2});
+  view=E.publicSnapshot(g,2);assert.equal(view.ceremony.placements.length,3);
+  assert.equal(view.ceremony.nextPlace,1);
+  E.reveal(g,1,{kind:'placement',place:1});
+  E.reveal(g,1,{kind:'recap'});
+  view=E.publicSnapshot(g,2);
+  assert.equal(view.status,'finished');assert.equal(view.history.length,13);assert(view.recap);
 });
