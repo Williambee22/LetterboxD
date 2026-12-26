@@ -7,6 +7,14 @@
   <link rel="stylesheet" href="/static/styles.css"/>
   <link rel="icon" type="image/png" href="/static/favicon.png"/>
   <link rel="stylesheet" href="/static/dndci.css?v=2"/>
+  <style>
+    .dn-caption-winner { padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; line-height:1.4; overflow-wrap:anywhere; }
+    .dn-caption-winner:last-child { border-bottom:0; }
+    .dn-caption-reveal-controls { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+    @media(max-width:980px) {
+      .dn-ceremony-captions { grid-row:1; }
+    }
+  </style>
 </head>
 <%
   const meUser = typeof me !== "undefined" ? me : null;
@@ -331,6 +339,6 @@
       });
     })();
 </script>
-<script src="/static/dndci.js?v=4" defer></script>
+<script src="/static/dndci-v7.js" defer></script>
 </body>
 </html>
