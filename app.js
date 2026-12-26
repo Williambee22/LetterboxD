@@ -1525,6 +1525,8 @@ function createApp() {
       next(err);
     }
   });
+
+  require('./dndci').mount(app, getConn);
   
   app.get('/', (_req, res) => res.redirect('/shows'));
   app.get('/register', (_req, res) => res.render('auth_register'));
