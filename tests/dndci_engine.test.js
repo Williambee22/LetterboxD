@@ -45,6 +45,29 @@ test('lobby access, unique corps and host restrictions',()=>{
   assert.throws(()=>E.joinLobby(g,user(3),setup(3)),/already started/i);
   assert.throws(()=>E.leaveLobby(g,2),/already started/i);
 });
+test('only the host can close a waiting, active or finished lobby; closed seasons cannot resume',()=>{
+  for(const status of ['lobby','active','finished']){
+    const g=lobby(2);
+    if(status!=='lobby')E.startSeason(g,1,()=>.25,2000);
+    if(status==='finished')while(g.status==='active'){
+      for(const id of Object.keys(g.pending))decide(g,id);
+    }
+    assert.equal(g.status,status);
+    const previous=structuredClone(g);
+    assert.throws(()=>E.closeLobby(g,2),{status:403});
+    assert.deepEqual(g,previous);
+    E.closeLobby(g,1,9000);
+    assert.equal(g.status,'closed');
+    assert.equal(g.closedFrom,status);assert.equal(g.closedAt,9000);
+    assert.deepEqual(g.history,previous.history);assert.deepEqual(g.recap,previous.recap);
+    assert.deepEqual(g.players,previous.players);
+    assert.throws(()=>E.publicSnapshot(g,1),{status:410});
+    assert.throws(()=>E.joinLobby(g,user(1),setup(1)),{status:410});
+    assert.throws(()=>E.joinLobby(g,user(3),setup(3)),{status:410});
+    assert.throws(()=>E.startSeason(g,1),{status:410});
+    assert.throws(()=>E.closeLobby(g,1),{status:410});
+  }
+});
 test('week advances only after every assigned director resolves exactly once',()=>{
   const g=lobby(3);E.startSeason(g,1,()=>.25,2000);
   assert.equal(g.week,1);assert.equal(Object.keys(g.pending).length,3);

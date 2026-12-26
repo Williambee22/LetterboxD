@@ -159,6 +159,25 @@ test('HTTP lobby endpoints enforce authentication/CSRF; two directors receive th
     assert.equal(sa.recap.awards.length,8);
     const refresh=await json(1,prefix+'/state');assert.deepEqual(refresh.recap,sa.recap);
     assert.equal((await json(2,'/dndci/api/rooms')).rooms[0].status,'finished');
+    assert.equal((await req(2,prefix+'/close',{})).status,403);
+    assert.equal((await req(1,prefix+'/close',{},'wrong')).status,403);
+    assert.deepEqual(await json(1,prefix+'/close',{}),{ok:true});
+    assert.deepEqual(await a.next(),{message:'Lobby closed.'});
+    assert.deepEqual(await b.next(),{message:'Lobby closed.'});
+    assert.equal((await req(1,prefix+'/state')).status,410);
+    assert.equal((await req(2,prefix+'/events')).status,410);
+    assert.deepEqual((await json(1,'/dndci/api/rooms')).rooms,[]);
+    assert.deepEqual((await json(2,'/dndci/api/rooms')).rooms,[]);
+    assert.equal((await req(2,'/dndci/api/join',{...setup(2),code:one.code})).status,410);
+    assert.equal((await req(3,'/dndci/api/join',{...setup(3),code:one.code})).status,410);
+    const db=connect(file);
+    try{
+      const stored=R.readRoom(db,one.code);
+      assert.equal(stored.status,'closed');
+      assert.equal(stored.closedFrom,'finished');
+      assert.deepEqual(stored.history,sa.history);
+      assert.deepEqual(stored.recap,sa.recap);
+    }finally{db.close();}
   }finally{
     for(const stream of streams)await stream.close();
     server.closeAllConnections?.();
