@@ -2601,7 +2601,7 @@ function listTopShowsWithTopReview(conn, opts = {}) {
         s.year,
         s.poster_url,
         COUNT(r.rating_half) AS cnt,
-        COALESCE(ROUND(AVG(r.rating_half) / 2.0, 2), 0) AS avg_rating
+        COALESCE(ROUND(AVG(r.rating_half) / 2.0, 3), 0) AS avg_rating
       FROM shows s
       LEFT JOIN ratings r
         ON r.show_id = s.id
@@ -2622,7 +2622,7 @@ function listTopShowsWithTopReview(conn, opts = {}) {
         s.year,
         s.poster_url,
         COUNT(r.rating_half) AS cnt,
-        COALESCE(ROUND(AVG(r.rating_half) / 2.0, 2), 0) AS avg_rating
+        COALESCE(ROUND(AVG(r.rating_half) / 2.0, 3), 0) AS avg_rating
       FROM shows s
       LEFT JOIN ratings r ON r.show_id = s.id
       GROUP BY s.id, s.title, s.corps, s.year, s.poster_url
