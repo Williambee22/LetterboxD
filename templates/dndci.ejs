@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Pressboxd - DNDCI</title>
+  <link rel="icon" href="/static/favicon.png" type="image/png"/>
+  <link rel="stylesheet" href="/static/styles.css"/>
+  <link rel="stylesheet" href="/static/dndci.css?v=1"/>
+</head>
+<body class="app" style="--accent:<%= accent_color %>;">
+<header class="topbar">
+  <div class="wrap row between">
+    <a class="brand" href="/shows"><img src="/static/pressboxd-wordmark.png" alt="Pressboxd" class="dn-wordmark"></a>
+    <nav class="nav row">
+      <a href="/shows">Shows</a><a href="/top">Top Shows</a><a href="/top_users">Top Users</a>
+      <a href="/predictions">Predictions</a><a href="/betting">GEM Bets</a>
+      <a href="/forums">Forums</a><a href="/tierlists">Tierlists</a><a href="/dndci" aria-current="page" class="dn-nav-active">DNDCI</a>
+    </nav>
+    <div class="auth row"><a class="nav_user" href="/me"><span class="avatar_sm">
+      <% if (me.avatar_url) { %><img src="<%= me.avatar_url %>" alt=""><% } else { %><span class="avatar_fallback"></span><% } %>
+    </span><span class="muted small"><%= me.username %></span></a></div>
+  </div>
+</header>
+<main id="dndciApp" class="wrap dn-app" data-csrf="<%= csrf %>" data-initial-code="<%= initialCode %>">
+  <section class="dn-page-header">
+    <div>
+      <div class="dn-eyebrow">SEASON SIMULATION</div>
+      <h1>DNDCI<span class="dn-title-dot">.</span></h1>
+      <p class="dn-subtitle">Build a corps. Make the call. Roll the dice.</p>
+    </div>
+    <div class="dn-header-actions">
+      <span id="dnConnection" class="dn-connection" hidden><span class="dn-connection-dot"></span><span id="dnConnectionText">Connecting</span></span>
+      <button id="dnBack" class="dn-btn dn-secondary" hidden type="button">My lobbies</button>
+    </div>
+  </section>
+  <div id="dnNotice" class="dn-notice" role="status" aria-live="polite" hidden></div>
+  <section id="dnHub" class="dn-hub">
+    <div class="dn-hub-grid">
+      <section class="dn-panel dn-setup">
+        <div class="dn-section-heading"><h2>Set up your corps</h2><span class="dn-muted">Required to create or join</span></div>
+        <form id="dnSetupForm">
+          <label for="dnCorps">Corps name</label>
+          <input id="dnCorps" name="corps" maxlength="48" placeholder="<%= username %>'s corps" required autocomplete="off"/>
+          <label for="dnShow">Show title</label>
+          <input id="dnShow" name="show" maxlength="72" placeholder="Your production's name" required autocomplete="off"/>
+          <label for="dnBuff">Caption specialty</label>
+          <select id="dnBuff" name="buff" required>
+            <% for(const caption of captions) { %><option value="<%= caption %>"><%= caption %></option><% } %>
+          </select>
+          <p class="dn-help">Your specialty gets a small improvement bonus every week. Event choices and judging variation affect the rest.</p>
+          <div class="dn-create-actions">
+            <button id="dnCreate" type="submit" class="dn-btn dn-primary">Create lobby</button>
+            <div class="dn-or"><span></span>or join a party<span></span></div>
+            <label for="dnJoinCode">Lobby code</label>
+            <div class="dn-join-row">
+              <input id="dnJoinCode" name="code" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off"/>
+              <button id="dnJoin" type="submit" class="dn-btn dn-secondary">Join</button>
+            </div>
+          </div>
+        </form>
+      </section>
+      <section class="dn-panel dn-lobby-list">
+        <div class="dn-section-heading"><h2>My lobbies</h2><button type="button" id="dnRefreshRooms" class="dn-text-btn">Refresh</button></div>
+        <div id="dnRooms"><p class="dn-muted">Loading your seasons…</p></div>
+      </section>
+    </div>
+    <section class="dn-panel dn-how">
+      <h2>How to play</h2>
+      <div class="dn-how-grid">
+        <div><strong>1 · Build a party</strong><p>Invite up to <%= maxPlayers %> directors with a lobby code. Each director runs their own corps.</p></div>
+        <div><strong>2 · Make decisions</strong><p>Each week, random directors receive a scenario. Choose conservative or risky responses and roll a d20.</p></div>
+        <div><strong>3 · Compete</strong><p>Once every assigned decision is made, scores update for everyone. Advance through <%= weeks %> weeks to Finals.</p></div>
+      </div>
+    </section>
+  </section>
+  <section id="dnRoom" hidden aria-live="off"></section>
+  <noscript><p>DNDCI needs JavaScript to keep your live season synchronized.</p></noscript>
+</main>
+<footer class="wrap muted small dn-footer">Rate drum corps shows.</footer>
+<script src="/static/dndci.js?v=1" defer></script>
+</body>
+</html>
