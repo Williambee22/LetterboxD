@@ -154,9 +154,27 @@
       (editing?'<form id="dnEditForm" class="stack"><div class="field"><label for="dnEditCorps">Corps name</label><input id="dnEditCorps" name="corps" maxlength="48" value="'+attr(values.corps)+'" required></div><div class="field"><label for="dnEditShow">Show title</label><input id="dnEditShow" name="show" maxlength="72" value="'+attr(values.show)+'" required></div><div class="field"><label for="dnEditBuff">Caption specialty</label><select id="dnEditBuff" name="buff">'+captions.map(c=>'<option '+(values.buff===c?'selected':'')+' value="'+attr(c)+'">'+esc(c)+'</option>').join('')+'</select></div><button class="btn primary dn-btn dn-primary" type="submit"'+busyAttr()+'>Save setup</button></form>':
        '<h3>'+esc(you.corps)+'</h3><p class="dn-muted">'+esc(you.show)+'<br>Specialty: '+esc(you.buff)+'</p>')+'<div class="actions"><button class="btn ghost dn-btn dn-secondary" type="button" data-action="leave"'+busyAttr()+'>Leave lobby</button></div></section></div>'+roster(g)+'</div>';
   }
+  function finiteNumber(value){
+    if(value==null||value===''||typeof value==='boolean')return null;
+    const n=Number(value);
+    return Number.isFinite(n)?n:null;
+  }
+  function displayedChance(choice){
+    const odds=finiteNumber(choice.chance);
+    if(odds!==null&&odds>=0&&odds<=100)return Math.round(odds);
+    const dc=finiteNumber(choice.dc);
+    return dc!==null&&dc>=1&&dc<=21?Math.round((21-dc)*5):null;
+  }
+  function choiceOdds(choice){
+    const chance=displayedChance(choice);
+    return chance===null?'Odds unavailable':chance+'%<small>success</small>';
+  }
   function rollText(e){
     if(e.automatic)return 'Automatic event';
-    return e.chance!==undefined?'Roll '+e.roll+' / 100 · '+e.chance+'% success chance':'d20 '+e.roll+' / DC '+e.dc;
+    const chance=finiteNumber(e.chance),dc=finiteNumber(e.dc);
+    if(chance!==null&&chance>=0&&chance<=100)return 'Roll '+e.roll+' / 100 · '+Math.round(chance)+'% success chance';
+    if(dc!==null&&dc>=1&&dc<=21)return 'd20 '+e.roll+' / DC '+dc;
+    return 'Roll '+e.roll;
   }
   function choiceEffectText(choice,mods){
     if(choice.perSubcaption&&Object.keys(mods||{}).length)return Object.entries(mods).map(([k,v])=>delta(v,2)+' per subcaption'+(k==='ALL'?'':' ('+(groupNames[k]||k)+')')).join(' · ');
@@ -170,14 +188,14 @@
   function eventPanel(g){
     const e=g.event;
     let content=recentResult(g);
-    if(g.surge)content+='<p class="dn-gain small"><b>Surge active:</b> Every subcaption gets its own extra +0.06–0.16 roll this week.</p>';
-    if(g.plateau)content+='<h2>Plateau into surge</h2><p class="dn-idle">Your scores stay exactly the same this week. Starting next week, each Content and Achievement subcaption gets its own randomly weighted +0.06–0.16 boost on top of normal improvement, through Finals.</p>';
+    if(g.surge)content+='<p class="dn-gain small"><b>Surge active:</b> Every subcaption gets its own extra +0.01–0.08 roll this week.</p>';
+    if(g.plateau)content+='<h2>Plateau into surge</h2><p class="dn-idle">Your scores stay exactly the same this week. Starting next week, each Content and Achievement subcaption gets its own randomly weighted +0.01–0.08 boost on top of normal improvement, through Finals.</p>';
     else if(!e)content+='<h2>No decision this week</h2><p class="dn-idle">Your corps will continue its normal rehearsal plan while the other directors make their decisions.</p>';
     else if(e.resolution){
       const r=e.resolution;
       content+='<div class="kicker dn-event-type">'+esc(e.category)+'</div><h2 class="dn-event-title">'+esc(e.title)+'</h2><p class="dn-event-story">'+esc(e.description)+'</p><div class="dn-result '+(r.success?'':'failed')+'"><strong>'+esc(r.choice)+'</strong><div class="dn-result-line">'+esc(rollText(r))+' · '+(r.success?'Success':'Setback')+'</div><div class="dn-result-line">Decision locked. Your score will update when the week closes.</div></div>';
     }else{
-      content+='<div class="kicker dn-event-type">'+esc(e.category)+'</div><h2 class="dn-event-title">'+esc(e.title)+'</h2><p class="dn-event-story">'+esc(e.description)+'</p><div class="dn-options">'+e.choices.map((c,i)=>'<button type="button" class="btn ghost dn-choice" data-action="choose" data-choice="'+i+'"'+busyAttr()+'><span><span class="dn-choice-title">'+esc(c.label)+'</span><span class="dn-choice-desc">'+esc(c.description)+'</span><span class="dn-effects"><span class="dn-gain">Success: '+esc(choiceEffectText(c,c.success))+'</span><span class="dn-loss">Setback: '+esc(choiceEffectText(c,c.failure))+'</span></span></span><span class="dn-choice-dc">'+(c.chance!==undefined?c.chance+'%':'DC '+c.dc)+'<small>'+(c.chance!==undefined?'success':((21-c.dc)*5)+'% success')+'</small></span></button>').join('')+'</div><p class="dn-note">Choose once. A server-side roll determines the outcome; modifiers apply when the week closes.</p>';
+      content+='<div class="kicker dn-event-type">'+esc(e.category)+'</div><h2 class="dn-event-title">'+esc(e.title)+'</h2><p class="dn-event-story">'+esc(e.description)+'</p><div class="dn-options">'+e.choices.map((c,i)=>'<button type="button" class="btn ghost dn-choice" data-action="choose" data-choice="'+i+'"'+busyAttr()+'><span><span class="dn-choice-title">'+esc(c.label)+'</span><span class="dn-choice-desc">'+esc(c.description)+'</span><span class="dn-effects"><span class="dn-gain">Success: '+esc(choiceEffectText(c,c.success))+'</span><span class="dn-loss">Setback: '+esc(choiceEffectText(c,c.failure))+'</span></span></span><span class="dn-choice-dc">'+choiceOdds(c)+'</span></button>').join('')+'</div><p class="dn-note">Choose once. A server-side roll determines the outcome; modifiers apply when the week closes.</p>';
     }
     return '<section class="panel dn-panel">'+content+'</section>';
   }
@@ -232,18 +250,27 @@
   function ordinal(n){
     return n+([11,12,13].includes(n%100)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));
   }
+  function winnerNames(winners){
+    const names=winners.map(w=>esc(w.corps));
+    if(names.length<=1)return names[0]||'—';
+    if(names.length===2)return names.join(' and ');
+    return names.slice(0,-1).join(', ')+', and '+names.at(-1);
+  }
   function ceremonyContent(g){
     const c=g.ceremony,isHost=g.hostId===g.you;
     const placementButton=c.nextPlace!==null?'<button class="btn primary dn-btn dn-primary" type="button" data-action="reveal-place"'+busyAttr()+'>Reveal '+ordinal(c.nextPlace)+'</button>':
       '<button class="btn primary dn-btn dn-primary" type="button" data-action="reveal-recap"'+busyAttr()+'>Show full recap</button>';
     const rows=[...c.placements].reverse().map(r=>'<tr class="'+(r.id===g.you?'dn-you':'')+'"><td class="dn-rank">'+r.place+'</td><td><span class="dn-corps">'+esc(r.corps)+'</span><span class="dn-subcell">'+esc(r.show)+' · '+esc(r.username)+'</span></td><td class="dn-total">'+n3(r.total)+'</td></tr>').join('');
-    const captions=c.captions.map(a=>'<section class="panel dn-panel"><h2>'+esc(a.caption)+'</h2><div class="dn-table-wrap"><table class="dn-table"><thead><tr><th>Caption place</th><th>Corps</th><th>Score / 20</th></tr></thead><tbody>'+a.rows.map(r=>'<tr class="'+(r.id===g.you?'dn-you':'')+'"><td>'+r.place+'</td><td><span class="dn-corps">'+esc(r.corps)+'</span><span class="dn-subcell">'+esc(r.username)+'</span></td><td class="dn-total">'+n3(r.score)+'</td></tr>').join('')+'</tbody></table></div></section>').join('');
-    return '<div class="dn-stack"><section class="panel dn-panel"><div class="dn-section-heading"><h2>Final placements</h2><span class="dn-muted">'+c.placements.length+' / '+c.totalPlayers+' revealed</span></div>'+
+    const winners=c.captions.map(a=>{
+      const tied=a.rows.filter(r=>r.place===1);
+      return '<div class="dn-caption-winner"><b>'+esc(a.caption)+':</b> '+(tied.length>1?'<b>(TIE)</b> ':'')+winnerNames(tied)+'</div>';
+    }).join('');
+    return '<div class="dn-grid dn-ceremony-grid"><section class="panel dn-panel dn-ceremony-placements"><div class="dn-section-heading"><h2>Final placements</h2><span class="dn-muted">'+c.placements.length+' / '+c.totalPlayers+' revealed</span></div>'+
       (isHost?'<div class="actions">'+placementButton+'</div>':'<p class="dn-muted">'+(c.nextPlace!==null?'Waiting for the host to reveal '+ordinal(c.nextPlace)+' place.':'Waiting for the host to open the full recap.')+'</p>')+
       '<div class="dn-table-wrap"><table class="dn-table"><thead><tr><th>Place</th><th>Corps / show</th><th>Score / 100</th></tr></thead><tbody>'+(rows||'<tr><td colspan="3" class="dn-muted">No placements revealed yet.</td></tr>')+'</tbody></table></div></section>'+
-      '<section class="panel dn-panel"><div class="dn-section-heading"><h2>Caption results</h2><span class="dn-muted">'+c.captions.length+' / '+(c.captions.length+c.availableCaptions.length)+' revealed</span></div>'+
-      (isHost&&c.availableCaptions.length?'<div class="actions" style="flex-wrap:wrap">'+c.availableCaptions.map(cap=>'<button class="btn ghost dn-btn dn-secondary" type="button" data-action="reveal-caption" data-caption="'+attr(cap)+'"'+busyAttr()+'>Reveal '+esc(cap)+'</button>').join('')+'</div>':'')+
-      (!c.captions.length?'<p class="dn-muted">No caption results revealed yet.</p>':'')+'</section>'+captions+'</div>';
+      '<aside class="panel dn-panel dn-ceremony-captions"><div class="dn-section-heading"><h2>Caption winners</h2><span class="dn-muted">'+c.captions.length+' / '+(c.captions.length+c.availableCaptions.length)+' revealed</span></div>'+
+      '<div class="dn-caption-winners" aria-live="polite">'+(winners||'<p class="dn-muted">No caption winners revealed yet.</p>')+'</div>'+
+      (isHost&&c.availableCaptions.length?'<div class="actions dn-caption-reveal-controls">'+c.availableCaptions.map(cap=>'<button class="btn ghost dn-btn dn-secondary" type="button" data-action="reveal-caption" data-caption="'+attr(cap)+'"'+busyAttr()+'>Reveal '+esc(cap)+'</button>').join('')+'</div>':'')+'</aside></div>';
   }
   function finishedContent(g){
     return '<section class="panel dn-panel dn-champion"><h2>'+(g.recap.champions.length>1?'Co-champions':'DNDCI champion')+'</h2>'+g.recap.champions.map(p=>'<div class="dn-champion-row"><div><strong>'+esc(p.corps)+'</strong><div class="muted small">'+esc(p.username)+' · '+esc(p.show)+'</div></div><div class="dn-champion-score">'+n3(p.total)+'</div></div>').join('')+'</section><div class="dn-stack">'+awards(g)+'<section class="panel dn-panel"><h2>Season score progression</h2><canvas id="dnSeasonChart" class="dn-season-chart" role="img" aria-label="Chart of every corps’ weekly scores, with exact values in the week selector and recap tables"></canvas><div class="dn-chart-legend">'+g.players.map((p,i)=>'<span><b style="background:'+colors[i%colors.length]+'"></b>'+esc(p.corps)+'</span>').join('')+'</div></section>'+recapTable(g)+standings(g)+'<div class="dn-grid">'+logs(g)+judges(g)+'</div></div>';
