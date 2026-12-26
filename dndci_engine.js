@@ -13,10 +13,11 @@ const AWARD_CAPTIONS = [...CAPTIONS.slice(0,7), 'Percussion'];
 const JUDGES = ['J. Webb','J. Hebron','D. Ceclan','C. Moon','C. Morizz',
   'B. Newton','T. Ravis','A. Ellis','M. Cole','S. Rivers','R. Dawson','P. Lane'];
 const WEEKS = 12;
+const MIN_SAFE_CHANCE = 80;
 const GAME_SCHEMA = 2;
 const PLATEAU_CHANCE = .20;
-// The requested .16 is possible, but much rarer than .06.
-const SURGE_WEIGHTS = [24,20,16,13,10,8,6,4,3,2,1];
+// Each subcaption gets a weighted .01–.08 boost; .08 is rare.
+const SURGE_WEIGHTS = [24,20,16,12,8,5,3,1];
 const ALL_SCENARIOS = [...SCENARIOS,OATMEAL];
 const MAX_PLAYERS = 12;
 const ASSIST_AFTER_MS = 90_000;
@@ -118,20 +119,47 @@ function chooseScenario(g,p,r) {
   return scenario;
 }
 function chanceFor(choice){return choice.chance??(21-choice.dc)*5;}
-function randomChoices(s,r) {
-  // Each choice independently gets a whole-percent chance. Scale the existing
-  // caption modifiers relative to their original risk and the longer season.
-  const risk=chance=>.35+1.65*(1-chance/100);
-  return s.choices.map(choice=>{
-    if(choice.chance!==undefined)return {...choice};
-    const chance=rollInt(r,5,95);
-    const multiplier=(10/WEEKS)*risk(chance)/risk(chanceFor(choice));
-    const adjust=mods=>Object.fromEntries(Object.entries(mods).map(([k,v])=>[k,round(v*multiplier,2)]));
-    const {dc,...rest}=choice;
-    return {...rest,chance,success:adjust(choice.success),failure:adjust(choice.failure)};
-  });
+const choiceRisk=chance=>.35+1.65*(1-chance/100);
+function scaleChoice(choice,chance){
+  const multiplier=(10/WEEKS)*choiceRisk(chance)/choiceRisk(chanceFor(choice));
+  const adjust=mods=>Object.fromEntries(Object.entries(mods).map(([k,v])=>[k,round(v*multiplier,2)]));
+  const {dc,...rest}=choice;
+  return {...rest,chance,success:adjust(choice.success),failure:adjust(choice.failure)};
 }
-function pendingChoices(p,s){return p.choices||s.choices;}
+function ensureSafeChoices(s,choices,r=null){
+  if(choices.some(choice=>chanceFor(choice)>=MIN_SAFE_CHANCE))return choices;
+  // Keep the other random odds exactly as rolled. Only upgrade the highest
+  // randomized option when every option is below the minimum.
+  let best=-1;
+  for(let i=0;i<choices.length;i++){
+    if(s.choices[i]&&s.choices[i].chance===undefined&&
+      (best===-1||chanceFor(choices[i])>chanceFor(choices[best])))best=i;
+  }
+  if(best===-1){
+    // Preserve exact special-event odds. If a future fixed-odds event lacks a
+    // safe option, offer a guaranteed no-change decision instead.
+    return [...choices,{label:'Stick to the rehearsal plan',description:'Decline the gamble.',
+      chance:100,success:{},failure:{}}];
+  }
+  const chance=r?rollInt(r,MIN_SAFE_CHANCE,95):MIN_SAFE_CHANCE;
+  return choices.map((choice,i)=>i===best?scaleChoice(s.choices[i],chance):choice);
+}
+function randomChoices(s,r) {
+  // Draw independent 5–95% odds and guarantee at least one 80%+ option.
+  const choices=s.choices.map(choice=>choice.chance!==undefined?{...choice}:scaleChoice(choice,rollInt(r,5,95)));
+  return ensureSafeChoices(s,choices,r);
+}
+function pendingChoices(p,s){
+  const choices=p.choices||s.choices;
+  // Upgrade any existing unresolved all-low-odds decision deterministically.
+  // Never modify an option that has already been chosen and rolled.
+  return p.choiceIndex===null?ensureSafeChoices(s,choices):choices;
+}
+// Legacy cached clients derive success percentage from DC. Supply its equivalent
+// in the public choice payload only; actual modern decisions still use d100.
+function publicChoice(choice){
+  return Number.isFinite(choice.chance)?{...choice,dc:round(21-choice.chance/5,1)}:choice;
+}
 function beginWeek(g,week,r,now) {
   g.week=week;g.weekStartedAt=now;g.judges=makeJudges(r);g.pending={};
   const eligible=g.players.filter(p=>!modern(g)||p.plateauWeek!==week);
@@ -149,9 +177,9 @@ function beginWeek(g,week,r,now) {
 function surgeRoll(r){
   let pick=rollInt(r,1,SURGE_WEIGHTS.reduce((sum,w)=>sum+w,0));
   for(let i=0;i<SURGE_WEIGHTS.length;i++){
-    pick-=SURGE_WEIGHTS[i];if(pick<=0)return (6+i)/100;
+    pick-=SURGE_WEIGHTS[i];if(pick<=0)return (1+i)/100;
   }
-  return .16;
+  return .08;
 }
 function expandTarget(target,p) {
   if(target==='WEAKEST') return [CAPTIONS.reduce((a,b)=>
@@ -255,6 +283,9 @@ function resolveEvent(g,id,body,r=rng,now=Date.now(),assistantId=null) {
   }
   if(!Number.isInteger(index)||!choices[index]) fail('Choose one of the available options.');
   const choice=choices[index];
+  // Persist the guaranteed options at resolution so the recorded outcome and
+  // recap use the exact same modifier values and chances that were displayed.
+  if(choices!==s.choices)p.choices=choices;
   p.choiceIndex=index;
   if(choice.chance!==undefined){
     p.roll=rollInt(r,1,100);p.success=p.roll<=choice.chance;
@@ -356,7 +387,7 @@ function publicSnapshot(g,uid) {
     required:Object.keys(g.pending).length,completed:Object.values(g.pending).filter(e=>e.choiceIndex!==null).length,
     plateau:g.status==='active'&&modern(g)&&you.plateauWeek===g.week,
     surge:g.status==='active'&&modern(g)&&!!you.plateauWeek&&g.week>you.plateauWeek,
-    event:my&&s?{id:s.id,title:s.title,category:s.category,description:s.description,choices,
+    event:my&&s?{id:s.id,title:s.title,category:s.category,description:s.description,choices:choices.map(publicChoice),
       resolution:my.choiceIndex===null?null:{choice:chosen.label,roll:my.roll,dc:chosen.dc,chance:chosen.chance,success:my.success,assisted:my.assisted}}:null,
     history:revealing?g.history.slice(0,-1):g.history,
     judges:g.judges,recap:revealing?null:g.recap,ceremony:revealing?ceremonySnapshot(g):null};
