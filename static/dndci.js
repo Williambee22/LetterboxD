@@ -76,7 +76,7 @@
       try{const next=await api(routeCode(code)+'/state');if(state?.code===code){applyState(next);if(!source||source.readyState!==EventSource.OPEN)setConnection('offline','Live polling');}}
       catch(error){
         if(state?.code!==code)return;
-        if([401,403,404].includes(error.status)){returnHub();say(error.message,true);}
+        if([401,403,404,410].includes(error.status)){returnHub();say(error.message,true);}
         else setConnection('offline','Reconnecting…');
       }finally{polling=false;}
     };
@@ -99,6 +99,9 @@
       if(current!==source||state?.code!==code)return;
       try{applyState(JSON.parse(event.data));setConnection('live','Live session');}
       catch(error){say('A live update could not be read. Reconnecting…',true);startPoll(code);}
+    });
+    current.addEventListener('closed',()=>{
+      if(current===source){returnHub();say('Lobby closed.');}
     });
     current.addEventListener('revoked',()=>{
       if(current===source){returnHub();say('You are no longer in that lobby.',true);}
@@ -132,7 +135,7 @@
   function header(g){
     const status=g.status==='lobby'?'Waiting room':g.status==='finished'?'Season complete':g.week===g.seasonWeeks?'Finals':'Week '+g.week+' of '+g.seasonWeeks;
     const subtitle=g.status==='lobby'?'Share the code with other directors.':g.status==='finished'?'Final standings and season awards.':'The week closes automatically once all assigned events are resolved.';
-    return '<section class="panel dn-panel dn-room-header '+(g.status==='finished'?'dn-finished':'')+'"><div><h2>'+esc(status)+'</h2><div class="dn-code">Lobby code: <b>'+esc(g.code)+'</b></div><div class="muted small" style="margin-top:4px;">'+esc(subtitle)+'</div></div><div class="dn-room-controls"><button type="button" class="btn ghost dn-btn dn-secondary" data-action="copy-code">Copy code</button><button type="button" class="btn ghost dn-btn dn-secondary" data-action="copy-link">Invite link</button>'+(g.status==='lobby'&&g.hostId===g.you?'<button class="btn primary dn-btn dn-primary" type="button" data-action="start"'+busyAttr()+'>Start season</button>':'')+'</div></section>';
+    return '<section class="panel dn-panel dn-room-header '+(g.status==='finished'?'dn-finished':'')+'"><div><h2>'+esc(status)+'</h2><div class="dn-code">Lobby code: <b>'+esc(g.code)+'</b></div><div class="muted small" style="margin-top:4px;">'+esc(subtitle)+'</div></div><div class="dn-room-controls"><button type="button" class="btn ghost dn-btn dn-secondary" data-action="copy-code">Copy code</button><button type="button" class="btn ghost dn-btn dn-secondary" data-action="copy-link">Invite link</button>'+(g.status==='lobby'&&g.hostId===g.you?'<button class="btn primary dn-btn dn-primary" type="button" data-action="start"'+busyAttr()+'>Start season</button>':'')+(g.hostId===g.you?'<button class="btn ghost dn-btn dn-secondary" type="button" data-action="close"'+busyAttr()+'>'+(g.status==='active'?'End season':'Close lobby')+'</button>':'')+'</div></section>';
   }
   function roster(g){
     const isHost=g.hostId===g.you,live=g.status==='active';
@@ -264,11 +267,12 @@
     try{
       const result=await api(routeCode(code)+'/'+path,payload);
       if(state?.code!==code)return;
-      if(leave){returnHub();return;}
+      if(leave){returnHub();if(path==='close')say('Lobby closed.');return;}
       if(path==='setup')editing=false;
       applyState(result);
     }catch(error){
       if(state?.code===code){
+        if(error.status===410){returnHub();say(error.message,true);return;}
         say(error.message,true);
         if(error.status===409){
           try{applyState(await api(routeCode(code)+'/state'));}catch(e){/* keep original error */}
@@ -310,6 +314,10 @@
       const url=new URL('/dndci',location.origin);url.searchParams.set('join',state.code);copyText(url.href,'Invite link');
     }
     if(a==='start')action('start',{});
+    if(a==='close'){
+      const message=state.status==='finished'?'Close this lobby for everyone? Results stay saved, but the lobby will no longer appear in My lobbies.':state.status==='active'?'End this season early for everyone, without playing Finals? It cannot be resumed.':'Close this waiting lobby for everyone?';
+      if(window.confirm(message))action('close',{},true);
+    }
     if(a==='leave'&&window.confirm('Leave this waiting lobby? You can rejoin while it is open.'))action('leave',{},true);
     if(a==='toggle-edit'){editing=!editing;renderRoom();}
     if(a==='summary-table'){detail=false;renderRoom();}
