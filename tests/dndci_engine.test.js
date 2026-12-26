@@ -152,7 +152,7 @@ test('modern event odds spread from 5 to 95%, with lower odds producing larger r
   const risky=E.randomChoices(scenario,()=>0);
   const safe=E.randomChoices(scenario,()=>.99999);
   for(let i=0;i<risky.length;i++){
-    assert.equal(risky[i].chance,5);assert.equal(safe[i].chance,95);
+    assert.equal(risky[i].chance,i===0?80:5);assert.equal(safe[i].chance,95);
     for(const k of Object.keys(risky[i].success))assert(risky[i].success[k]>safe[i].success[k]);
     for(const k of Object.keys(risky[i].failure))assert(risky[i].failure[k]<safe[i].failure[k]);
   }
@@ -160,7 +160,11 @@ test('modern event odds spread from 5 to 95%, with lower odds producing larger r
   assert.equal(g.seasonWeeks,12);
   const before=structuredClone(E.publicSnapshot(g,1).event.choices);
   assert.deepEqual(E.publicSnapshot(g,1).event.choices,before);
-  assert.deepEqual(g.pending[1].choices,before);
+  for(let i=0;i<before.length;i++){
+    const {dc,...visible}=before[i];
+    assert.deepEqual(visible,g.pending[1].choices[i]);
+    assert.equal(Math.round((21-dc)*5),visible.chance);
+  }
   assert.deepEqual(E.randomChoices(OATMEAL,()=>.99),OATMEAL.choices);
 });
 
@@ -202,13 +206,13 @@ test('plateau leaves every subcaption unchanged, then rerolls weighted independe
   for(const h of g.history.slice(3)){
     const surge=h.surges.find(s=>s.id===1);
     assert.equal(Object.keys(surge.boosts).length,18);
-    for(const v of Object.values(surge.boosts)){assert(v.rolled>=.06&&v.rolled<=.16);assert(v.applied<=v.rolled);}
+    for(const v of Object.values(surge.boosts)){assert(v.rolled>=.01&&v.rolled<=.08);assert(v.applied<=v.rolled);}
   }
   assert(new Set(Object.values(g.history[3].surges[0].boosts).map(v=>v.rolled)).size>1);
-  const counts=Array(11).fill(0);
-  for(let i=0;i<10000;i++)counts[Math.round(E.surgeRoll(()=>i/10000)*100)-6]++;
+  const counts=Array(8).fill(0);
+  for(let i=0;i<10000;i++)counts[Math.round(E.surgeRoll(()=>i/10000)*100)-1]++;
   assert(counts.every((v,i)=>i===0||v<counts[i-1]));
-  assert(counts[10]>0);
+  assert(counts[7]>0);
 });
 test('all players plateau without getting stuck; existing ten-week seasons keep their rules',()=>{
   const g=lobby(1);E.startSeason(g,1,()=>0,2000);
@@ -257,4 +261,40 @@ test('Finals reveals are host-only, ordered, tie-aware, and never expose unrevea
   E.reveal(g,1,{kind:'recap'});
   view=E.publicSnapshot(g,2);
   assert.equal(view.status,'finished');assert.equal(view.history.length,13);assert(view.recap);
+});
+
+test('every new event guarantees at least one 80%+ choice without changing fixed special odds',()=>{
+  for(const scenario of [...SCENARIOS,OATMEAL]){
+    for(let i=0;i<200;i++){
+      let j=i;
+      const choices=E.randomChoices(scenario,()=>((j++*37)%100)/100);
+      assert(choices.some(c=>c.chance>=80),scenario.id);
+      assert(choices.every(c=>c.chance>=5&&c.chance<=100));
+    }
+  }
+  const forced=E.randomChoices(SCENARIOS[0],()=>0);
+  assert.deepEqual(forced.map(c=>c.chance),[80,5,5]);
+  const safeAlready=E.randomChoices(SCENARIOS[0],()=>.9);
+  assert(safeAlready.every(c=>c.chance===86));
+  assert.deepEqual(E.randomChoices(OATMEAL,()=>0).map(c=>c.chance),[20,100]);
+});
+test('previously assigned unresolved low-odds events get a stable safe option; locked outcomes stay unchanged',()=>{
+  const g=lobby(2);E.startSeason(g,1,()=>.5,2000);
+  const s=SCENARIOS[0];
+  const low=E.randomChoices(s,()=>.2).map((c,i)=>({...c,chance:20+i*10}));
+  for(const id of [1,2]){
+    g.pending[id]={scenarioId:s.id,choiceIndex:null,choices:structuredClone(low),roll:null,success:null,assisted:false};
+  }
+  // Director 2 already locked in a decision before the update.
+  Object.assign(g.pending[2],{choiceIndex:2,roll:35,success:true});
+  assert.equal(E.publicSnapshot(g,2).event.resolution.chance,40);
+  assert.deepEqual(E.publicSnapshot(g,2).event.choices.map(c=>c.chance),[20,30,40]);
+  const first=E.publicSnapshot(g,1).event.choices;
+  assert.deepEqual(first.map(c=>c.chance),[20,30,80]);
+  assert.deepEqual(E.publicSnapshot(g,1).event.choices,first);
+  assert.deepEqual(g.pending[1].choices,low);
+  E.resolveEvent(g,1,{week:1,scenarioId:s.id,choiceIndex:2},()=>.79,3000);
+  const e=g.history[1].events.find(e=>e.id===1);
+  assert.equal(e.chance,80);assert.equal(e.roll,80);assert.equal(e.success,true);
+  assert.equal(g.history[1].events.find(e=>e.id===2).chance,40);
 });
