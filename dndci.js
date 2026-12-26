@@ -49,7 +49,7 @@ function syncMembers(db,g) {
 function createRoom(db,user,data) {
   return db.transaction(()=>{
     const count=db.prepare(`SELECT COUNT(*) AS n FROM pb_dndci_members m JOIN pb_dndci_lobbies l USING(code)
-      WHERE m.user_id=? AND l.status IN ('lobby','active')`).get(user.id).n;
+      WHERE m.user_id=? AND l.status IN ('lobby','active','revealing')`).get(user.id).n;
     if(count>=MAX_ACTIVE_ROOMS)throw new game.GameError('You have too many open seasons. Finish one or leave a waiting lobby.',409);
     let code;
     for(let i=0;i<20;i++){
@@ -89,7 +89,7 @@ function listRooms(db,uid) {
 }
 function activeCount(db,uid) {
   return db.prepare(`SELECT COUNT(*) AS n FROM pb_dndci_members m JOIN pb_dndci_lobbies l USING(code)
-    WHERE m.user_id=? AND l.status IN ('lobby','active')`).get(uid).n;
+    WHERE m.user_id=? AND l.status IN ('lobby','active','revealing')`).get(uid).n;
 }
 function user(req,res) {
   const id=Number(req.session?.uid);
@@ -308,6 +308,7 @@ function mount(app,getConn) {
   action('close',(g,u)=>game.closeLobby(g,u.id),true);
   action('start',(g,u)=>game.startSeason(g,u.id));
   action('choice',(g,u,b)=>game.resolveEvent(g,u.id,b));
+  action('reveal',(g,u,b)=>game.reveal(g,u.id,b));
   action('assist',(g,u,b)=>{
     const id=Number(b.playerId);
     return game.resolveEvent(g,id,{week:b.week,scenarioId:g.pending[id]?.scenarioId},game.rng,Date.now(),u.id);

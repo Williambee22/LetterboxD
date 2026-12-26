@@ -1,6 +1,6 @@
 'use strict';
 const { randomInt } = require('node:crypto');
-const { SCENARIOS } = require('./dndci_scenarios');
+const { SCENARIOS, OATMEAL } = require('./dndci_scenarios');
 const CAPTIONS = [
   'GE 1', 'GE 2', 'Visual Performance', 'Visual Analysis', 'Color Guard',
   'Brass Performance', 'Music Analysis', 'Percussion 1', 'Percussion 2'
@@ -12,7 +12,12 @@ const GROUPS = {
 const AWARD_CAPTIONS = [...CAPTIONS.slice(0,7), 'Percussion'];
 const JUDGES = ['J. Webb','J. Hebron','D. Ceclan','C. Moon','C. Morizz',
   'B. Newton','T. Ravis','A. Ellis','M. Cole','S. Rivers','R. Dawson','P. Lane'];
-const WEEKS = 10;
+const WEEKS = 12;
+const GAME_SCHEMA = 2;
+const PLATEAU_CHANCE = .20;
+// The requested .16 is possible, but much rarer than .06.
+const SURGE_WEIGHTS = [24,20,16,13,10,8,6,4,3,2,1];
+const ALL_SCENARIOS = [...SCENARIOS,OATMEAL];
 const MAX_PLAYERS = 12;
 const ASSIST_AFTER_MS = 90_000;
 const rng = () => randomInt(0, 1_000_000) / 1_000_000;
@@ -43,7 +48,7 @@ function setupPlayer(user, data, others=[]) {
   return {id, username:clean(String(user.username||'Director'),80,'Username'),corps,show,buff,score:null,eventIds:[],events:[]};
 }
 function makeLobby(code,user,data,now=Date.now()) {
-  return { schema:1,code,hostId:identity(user),status:'lobby',version:1,
+  return { schema:GAME_SCHEMA,code,hostId:identity(user),status:'lobby',version:1,
     createdAt:now,updatedAt:now,week:0,seasonWeeks:WEEKS,players:[setupPlayer(user,data)],
     pending:{},history:[],weekStartedAt:null,judges:{},recap:null };
 }
@@ -90,7 +95,11 @@ function makeJudges(r) {
 }
 function startSeason(g,id,r=rng,now=Date.now()) {
   requireHost(g,id);requireLobby(g);
+  // Upgrade waiting rooms as they start; already-running ten-week seasons
+  // retain their existing rules and length to avoid changing the game mid-tour.
+  g.schema=GAME_SCHEMA;g.seasonWeeks=WEEKS;
   for(const p of g.players) {
+    p.plateauWeek=r()<PLATEAU_CHANCE?rollInt(r,2,4):null;
     p.score=Object.fromEntries(CAPTIONS.map(c=>[c,[bounded(uniform(r,6.2,6.7)),bounded(uniform(r,6.2,6.7))]]));
     p.eventIds=[];p.events=[];
   }
@@ -98,21 +107,51 @@ function startSeason(g,id,r=rng,now=Date.now()) {
   g.history=[{week:0,label:'Opening scores',judges:makeJudges(r),rows:ranking(g.players),events:[]}];
   beginWeek(g,1,r,now);return true;
 }
-function chooseScenario(p,r) {
-  const unused=SCENARIOS.filter(s=>!p.eventIds.includes(s.id));
-  const candidates=unused.length?unused:SCENARIOS;
+function findScenario(id){return ALL_SCENARIOS.find(s=>s.id===id);}
+function modern(g){return g.schema>=GAME_SCHEMA;}
+function chooseScenario(g,p,r) {
+  const pool=modern(g)?ALL_SCENARIOS:SCENARIOS;
+  const unused=pool.filter(s=>!p.eventIds.includes(s.id));
+  const candidates=unused.length?unused:pool;
   const scenario=candidates[rollInt(r,0,candidates.length-1)];
   p.eventIds.push(scenario.id);
   return scenario;
 }
+function chanceFor(choice){return choice.chance??(21-choice.dc)*5;}
+function randomChoices(s,r) {
+  // Each choice independently gets a whole-percent chance. Scale the existing
+  // caption modifiers relative to their original risk and the longer season.
+  const risk=chance=>.35+1.65*(1-chance/100);
+  return s.choices.map(choice=>{
+    if(choice.chance!==undefined)return {...choice};
+    const chance=rollInt(r,5,95);
+    const multiplier=(10/WEEKS)*risk(chance)/risk(chanceFor(choice));
+    const adjust=mods=>Object.fromEntries(Object.entries(mods).map(([k,v])=>[k,round(v*multiplier,2)]));
+    const {dc,...rest}=choice;
+    return {...rest,chance,success:adjust(choice.success),failure:adjust(choice.failure)};
+  });
+}
+function pendingChoices(p,s){return p.choices||s.choices;}
 function beginWeek(g,week,r,now) {
   g.week=week;g.weekStartedAt=now;g.judges=makeJudges(r);g.pending={};
-  const assigned=g.players.filter(()=>r()<.55);
-  if(!assigned.length) assigned.push(g.players[rollInt(r,0,g.players.length-1)]);
+  const eligible=g.players.filter(p=>!modern(g)||p.plateauWeek!==week);
+  // A plateau takes the entire week, so no competing decision is assigned.
+  // If everybody plateaus together, publish the completed week and move on.
+  if(!eligible.length){finishWeek(g,r,now);return;}
+  const assigned=eligible.filter(()=>r()<.55);
+  if(!assigned.length) assigned.push(eligible[rollInt(r,0,eligible.length-1)]);
   for(const p of assigned) {
-    const s=chooseScenario(p,r);
-    g.pending[p.id]={scenarioId:s.id,choiceIndex:null,roll:null,success:null,assisted:false};
+    const s=chooseScenario(g,p,r);
+    g.pending[p.id]={scenarioId:s.id,choiceIndex:null,roll:null,success:null,assisted:false,
+      ...(modern(g)?{choices:randomChoices(s,r)}:{})};
   }
+}
+function surgeRoll(r){
+  let pick=rollInt(r,1,SURGE_WEIGHTS.reduce((sum,w)=>sum+w,0));
+  for(let i=0;i<SURGE_WEIGHTS.length;i++){
+    pick-=SURGE_WEIGHTS[i];if(pick<=0)return (6+i)/100;
+  }
+  return .16;
 }
 function expandTarget(target,p) {
   if(target==='WEAKEST') return [CAPTIONS.reduce((a,b)=>
@@ -139,15 +178,25 @@ function ranking(players,penalties={}) {
   for(let i=0;i<rows.length;i++)rows[i].place=i>0&&rows[i].total===rows[i-1].total?rows[i-1].place:i+1;
   return rows;
 }
-function growth(p,finals,judges,r) {
+function growth(p,finals,judges,r,isModern) {
   for(const c of CAPTIONS)for(let i=0;i<2;i++){
     let amount=rnd05(uniform(r,.20,finals?.55:.42));
     if(c===p.buff) amount+=.02;
     if(judges[c]==='J. Webb') amount+=rnd05(uniform(r,-.05,.1));
+    if(isModern)amount=round(amount*10/WEEKS,2);
     p.score[c][i]=bounded(p.score[c][i]+amount);
   }
 }
-function eventEffect(p,modifiers){
+function applySurge(p,r){
+  const surge={};
+  for(const c of CAPTIONS)for(let i=0;i<2;i++){
+    const boost=surgeRoll(r),before=p.score[c][i];
+    p.score[c][i]=bounded(before+boost);
+    surge[c+' '+(i===0?'Content':'Achievement')]={rolled:boost,applied:round(p.score[c][i]-before,2)};
+  }
+  return surge;
+}
+function eventEffect(p,modifiers,perSubcaption=false){
   const combined={};
   for(const [target,delta] of Object.entries(modifiers)){
     for(const c of expandTarget(target,p)) combined[c]=(combined[c]||0)+delta;
@@ -155,30 +204,39 @@ function eventEffect(p,modifiers){
   const actual={};
   for(const [c,delta] of Object.entries(combined)){
     const before=p.score[c][0]+p.score[c][1];
-    for(let i=0;i<2;i++)p.score[c][i]=bounded(p.score[c][i]+delta/2);
+    for(let i=0;i<2;i++)p.score[c][i]=bounded(p.score[c][i]+(perSubcaption?delta:delta/2));
     actual[c]=round(p.score[c][0]+p.score[c][1]-before,2);
   }
   return actual;
 }
 function finishWeek(g,r,now) {
-  const week=g.week,finals=week===g.seasonWeeks,events=[],penalties={};
+  const week=g.week,finals=week===g.seasonWeeks,events=[],penalties={},surges=[];
+  const isModern=modern(g);
   for(const p of g.players) {
-    growth(p,finals,g.judges,r);
+    if(isModern&&p.plateauWeek===week){
+      events.push({id:p.id,username:p.username,corps:p.corps,week,scenarioId:'plateau-surge',
+        title:'Plateau into surge',category:'Development',choice:'No growth this week; surge starts next week.',
+        automatic:true,applied:{}});
+      continue;
+    }
+    growth(p,finals,g.judges,r,isModern);
     const pending=g.pending[p.id];
     if(pending) {
-      const s=SCENARIOS.find(x=>x.id===pending.scenarioId);
-      const choice=s.choices[pending.choiceIndex];
-      const applied=eventEffect(p,pending.success?choice.success:choice.failure);
+      const s=findScenario(pending.scenarioId);
+      const choice=pendingChoices(pending,s)[pending.choiceIndex];
+      const applied=eventEffect(p,pending.success?choice.success:choice.failure,choice.perSubcaption);
       const result={id:p.id,username:p.username,corps:p.corps,week,scenarioId:s.id,title:s.title,
-        category:s.category,choice:choice.label,dc:choice.dc,roll:pending.roll,success:pending.success,
+        category:s.category,choice:choice.label,dc:choice.dc,chance:choice.chance,roll:pending.roll,success:pending.success,
         assisted:pending.assisted,applied};
       p.events.push(result);events.push(result);
     }
-    if(finals&&rollInt(r,1,15)===1) penalties[p.id]=rollInt(r,5,15)/100;
+    if(isModern&&p.plateauWeek&&week>p.plateauWeek)surges.push({id:p.id,corps:p.corps,boosts:applySurge(p,r)});
+    if(finals&&rollInt(r,1,15)===1) penalties[p.id]=rollInt(r,isModern?4:5,isModern?12:15)/100;
   }
-  g.history.push({week,label:finals?'Finals':'Week '+week,judges:{...g.judges},rows:ranking(g.players,penalties),events});
+  g.history.push({week,label:finals?'Finals':'Week '+week,judges:{...g.judges},rows:ranking(g.players,penalties),events,surges});
   if(finals){
-    g.status='finished';g.pending={};g.weekStartedAt=null;g.recap=seasonRecap(g.history);return;
+    g.status='revealing';g.pending={};g.weekStartedAt=null;g.recap=seasonRecap(g.history);
+    g.ceremony={places:[],captions:[]};return;
   }
   beginWeek(g,week+1,r,now);
 }
@@ -188,23 +246,28 @@ function resolveEvent(g,id,body,r=rng,now=Date.now(),assistantId=null) {
   const p=g.pending[id];
   if(!p||p.choiceIndex!==null) fail('There is no unresolved decision for this player.',409);
   if(body.scenarioId!==p.scenarioId) fail('That decision is no longer available.',409);
-  const s=SCENARIOS.find(x=>x.id===p.scenarioId);
+  const s=findScenario(p.scenarioId),choices=pendingChoices(p,s);
   let index=body.choiceIndex;
   if(assistantId!==null) {
     requireHost(g,assistantId);
     if(now-g.weekStartedAt<ASSIST_AFTER_MS) fail('Give the player at least 90 seconds to choose.',409);
-    // Host may resolve an absent player using only the most conservative option.
-    index=s.choices.reduce((best,c,i)=>c.dc<s.choices[best].dc?i:best,0);
+    index=choices.reduce((best,c,i)=>chanceFor(c)>chanceFor(choices[best])?i:best,0);
   }
-  if(!Number.isInteger(index)||!s.choices[index]) fail('Choose one of the available options.');
-  p.choiceIndex=index;p.roll=rollInt(r,1,20);
-  p.success=p.roll>=s.choices[index].dc;p.assisted=assistantId!==null;
+  if(!Number.isInteger(index)||!choices[index]) fail('Choose one of the available options.');
+  const choice=choices[index];
+  p.choiceIndex=index;
+  if(choice.chance!==undefined){
+    p.roll=rollInt(r,1,100);p.success=p.roll<=choice.chance;
+  }else{
+    p.roll=rollInt(r,1,20);p.success=p.roll>=choice.dc;
+  }
+  p.assisted=assistantId!==null;
   if(Object.values(g.pending).every(e=>e.choiceIndex!==null)) finishWeek(g,r,now);
   return true;
 }
 function capValue(row,c){return c==='Percussion'?row.percussion:row.captions[c].total;}
 function seasonRecap(history) {
-  const first=history[0].rows,last=history[history.length-1].rows,allEvents=history.flatMap(h=>h.events);
+  const first=history[0].rows,last=history[history.length-1].rows,allEvents=history.flatMap(h=>h.events).filter(e=>!e.automatic);
   const playerStats=last.map(f=>{
     const start=first.find(r=>r.id===f.id),rows=history.map(h=>h.rows.find(r=>r.id===f.id));
     const scores=rows.map(r=>r.total);
@@ -241,18 +304,62 @@ function seasonRecap(history) {
   ];
   return {champions:last.filter(r=>r.place===1),awards:aw,playerStats};
 }
+// Reveal only the authorized projections, not raw final rows, final order,
+// champions, penalties, score progression, or stats before the ceremony ends.
+function finalRows(g){return g.history.at(-1).rows;}
+function nextPlace(g){
+  const choices=finalRows(g).map(r=>r.place).filter(place=>!g.ceremony.places.includes(place));
+  return choices.length?Math.max(...choices):null;
+}
+function captionLeaderboard(g,caption){
+  const rows=finalRows(g).map(r=>({id:r.id,corps:r.corps,username:r.username,
+    score:capValue(r,caption)})).sort((a,b)=>b.score-a.score||a.id-b.id);
+  for(let i=0;i<rows.length;i++)rows[i].place=i&&rows[i].score===rows[i-1].score?rows[i-1].place:i+1;
+  return {caption,rows};
+}
+function reveal(g,id,body){
+  member(g,id);requireHost(g,id);
+  if(g.status!=='revealing')fail('There is no active Finals ceremony.',409);
+  if(body?.kind==='placement'){
+    const place=nextPlace(g);
+    if(place===null||body.place!==place)fail('That placement has already been revealed or is not next.',409);
+    g.ceremony.places.push(place);
+  }else if(body?.kind==='caption'){
+    if(!AWARD_CAPTIONS.includes(body.caption)||g.ceremony.captions.includes(body.caption))
+      fail('That caption is unavailable or already revealed.',409);
+    g.ceremony.captions.push(body.caption);
+  }else if(body?.kind==='recap'){
+    if(nextPlace(g)!==null)fail('Reveal all placements before the full recap.',409);
+    g.status='finished';
+  }else fail('Select a reveal to perform.');
+  return true;
+}
+function ceremonySnapshot(g){
+  return {nextPlace:nextPlace(g),totalPlayers:g.players.length,
+    placements:g.ceremony.places.flatMap(place=>finalRows(g).filter(r=>r.place===place)
+      .map(({id,corps,username,show,place,total})=>({id,corps,username,show,place,total}))),
+    availableCaptions:AWARD_CAPTIONS.filter(c=>!g.ceremony.captions.includes(c)),
+    captions:g.ceremony.captions.map(c=>captionLeaderboard(g,c))};
+}
 function publicSnapshot(g,uid) {
-  member(g,uid);
+  const you=member(g,uid);
   const my=g.pending[uid];
-  const s=my?SCENARIOS.find(x=>x.id===my.scenarioId):null;
+  const s=my?findScenario(my.scenarioId):null;
+  const choices=my&&s?pendingChoices(my,s):null;
+  const chosen=choices?.[my.choiceIndex];
+  const revealing=g.status==='revealing';
   return {schema:g.schema,code:g.code,hostId:g.hostId,you:Number(uid),status:g.status,version:g.version,
     week:g.week,seasonWeeks:g.seasonWeeks,weekStartedAt:g.weekStartedAt,assistAfterMs:ASSIST_AFTER_MS,
     players:g.players.map(p=>({id:p.id,username:p.username,corps:p.corps,show:p.show,buff:p.buff,
-      decision:g.pending[p.id]?(g.pending[p.id].choiceIndex===null?'pending':'done'):'none'})),
+      decision:g.pending[p.id]?(g.pending[p.id].choiceIndex===null?'pending':'done'):
+        g.status==='active'&&modern(g)&&p.plateauWeek===g.week?'plateau':'none'})),
     required:Object.keys(g.pending).length,completed:Object.values(g.pending).filter(e=>e.choiceIndex!==null).length,
-    event:my&&s?{id:s.id,title:s.title,category:s.category,description:s.description,choices:s.choices,
-      resolution:my.choiceIndex===null?null:{choice:s.choices[my.choiceIndex].label,roll:my.roll,dc:s.choices[my.choiceIndex].dc,success:my.success,assisted:my.assisted}}:null,
-    history:g.history,judges:g.judges,recap:g.recap};
+    plateau:g.status==='active'&&modern(g)&&you.plateauWeek===g.week,
+    surge:g.status==='active'&&modern(g)&&!!you.plateauWeek&&g.week>you.plateauWeek,
+    event:my&&s?{id:s.id,title:s.title,category:s.category,description:s.description,choices,
+      resolution:my.choiceIndex===null?null:{choice:chosen.label,roll:my.roll,dc:chosen.dc,chance:chosen.chance,success:my.success,assisted:my.assisted}}:null,
+    history:revealing?g.history.slice(0,-1):g.history,
+    judges:g.judges,recap:revealing?null:g.recap,ceremony:revealing?ceremonySnapshot(g):null};
 }
 
-module.exports={CAPTIONS,WEEKS,MAX_PLAYERS,ASSIST_AFTER_MS,rng,GameError,makeLobby,member,joinLobby,editPlayer,leaveLobby,closeLobby,startSeason,resolveEvent,publicSnapshot,totals,ranking,seasonRecap};
+module.exports={CAPTIONS,WEEKS,MAX_PLAYERS,ASSIST_AFTER_MS,rng,GameError,makeLobby,member,joinLobby,editPlayer,leaveLobby,closeLobby,startSeason,resolveEvent,reveal,publicSnapshot,totals,ranking,seasonRecap,surgeRoll,randomChoices};

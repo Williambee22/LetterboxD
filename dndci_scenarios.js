@@ -139,4 +139,15 @@ const SCENARIOS = [
     P('Rewrite the visual hierarchy', 'Make a bold new design statement.', 13, { 'Visual Analysis': 1.15, GE: .45 }, { VIS: -.45 })])
 ];
 
-module.exports = { SCENARIOS };
+// This special event has an exact, non-randomized 20% gamble, with modifiers
+// expressed per subcaption rather than per caption total.
+const OATMEAL = scene('bad-oatmeal', 'Members',
+  'The entire corps ate some bad oatmeal, does it mean anything?',
+  'Was it an omen, or was breakfast just a little off?',
+  [
+    {label:'It means something', description:'Trust the oatmeal omen.', chance:20,
+      success:{ALL:.05}, failure:{ALL:-.02}, perSubcaption:true},
+    {label:'It is just oatmeal', description:'Carry on with the usual rehearsal plan.',
+      chance:100, success:{}, failure:{}, perSubcaption:true}
+  ]);
+module.exports = { SCENARIOS, OATMEAL };
