@@ -111,18 +111,15 @@ function csrf(req){
   if(!req.is('application/json')) throw new game.GameError('Use a JSON request.',415);
 }
 
-function addNavigation(app) {
-  // Pressboxd uses repeated nav markup across EJS templates. Limit the change to
-  // existing site navs, rather than replacing templates and losing later edits.
+function configureDndciLinks(app) {
+  // Keep DNDCI out of the main site navigation, including older templates
+  // that explicitly contain its link. Preserve its separate mobile entry.
   app.use((req,res,next)=>{
     const send=res.send.bind(res);
     res.send=function(body){
       if(typeof body==='string'&&/^\s*(?:<!doctype html[^>]*>\s*)?<html[\s>]/i.test(body)){
-        body=body.replace(/<nav\b[^>]*\bclass=["'][^"']*\bnav\b[^"']*["'][^>]*>[\s\S]*?<\/nav>/gi,nav=>{
-          if(/href=["']\/dndci(?:[?"']|\/)/i.test(nav))return nav;
-          if(!/href=["']\/(?:shows|top)["']/i.test(nav))return nav;
-          return nav.replace(/<\/nav>$/i,'<a href="/dndci">DNDCI</a></nav>');
-        });
+        body=body.replace(/<nav\b[^>]*\bclass=["'][^"']*\bnav\b[^"']*["'][^>]*>[\s\S]*?<\/nav>/gi,nav=>
+          nav.replace(/<a\b[^>]*\shref\s*=\s*(["'])\/dndci\/?\1[^>]*>[\s\S]*?<\/a>/gi,''));
         // The Capacitor header hides the normal site nav; offer an entry point
         // on Shows without altering or squeezing the existing five bottom tabs.
         if(req.path==='/shows'&&!body.includes('dndci-native-entry')){
@@ -138,7 +135,7 @@ function addNavigation(app) {
 }
 
 function mount(app,getConn) {
-  addNavigation(app);
+  configureDndciLinks(app);
   // getConn() is Pressboxd's existing better-sqlite3 database connection.
   // Initialize lazily, because the persistent volume may not yet be available
   // until startup completes. Each connection is released synchronously.
