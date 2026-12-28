@@ -3494,7 +3494,7 @@ app.get('/corps/:corps_name', async (req, res, next) => {
 
           body = body.replace(
             '</head>',
-            '<link rel="stylesheet" href="/static/cosmetics.css?v=1">\n</head>'
+            '<link rel="stylesheet" href="/static/cosmetics.css?v=21">\n</head>'
           );
 
           body = body.replace(
