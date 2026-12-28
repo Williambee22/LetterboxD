@@ -104,9 +104,9 @@ function mount(app, getConn) {
         if (!body.includes('name="pb-cosmetics-self"')) {
           body = body.replace(/<\/head\s*>/i, nameMeta + idMeta + '</head>');
         }
-        if (!body.includes('href="/static/cosmetics.css?v=14"')) {
+        if (!body.includes('href="/static/cosmetics.css?v=21"')) {
           body = body.replace(/<\/head\s*>/i,
-            '<link rel="stylesheet" href="/static/cosmetics.css?v=14">\n</head>');
+            '<link rel="stylesheet" href="/static/cosmetics.css?v=21">\n</head>');
         }
         if (!body.includes('src="/static/cosmetics-global.js?v=14"')) {
           body = body.replace(/<\/body\s*>/i,
