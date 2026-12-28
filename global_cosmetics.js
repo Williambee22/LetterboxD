@@ -108,9 +108,9 @@ function mount(app, getConn) {
           body = body.replace(/<\/head\s*>/i,
             '<link rel="stylesheet" href="/static/cosmetics.css?v=21">\n</head>');
         }
-        if (!body.includes('src="/static/cosmetics-global.js?v=14"')) {
+        if (!body.includes('src="/static/cosmetics-global.js?v=21"')) {
           body = body.replace(/<\/body\s*>/i,
-            '<script defer src="/static/cosmetics-global.js?v=14"></script>\n</body>');
+            '<script defer src="/static/cosmetics-global.js?v=21"></script>\n</body>');
         }
       }
       return originalSend(body);
