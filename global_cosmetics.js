@@ -104,13 +104,13 @@ function mount(app, getConn) {
         if (!body.includes('name="pb-cosmetics-self"')) {
           body = body.replace(/<\/head\s*>/i, nameMeta + idMeta + '</head>');
         }
-        if (!body.includes('href="/static/cosmetics.css?v=21"')) {
+        if (!body.includes('href="/static/cosmetics.css?v=22"')) {
           body = body.replace(/<\/head\s*>/i,
-            '<link rel="stylesheet" href="/static/cosmetics.css?v=21">\n</head>');
+            '<link rel="stylesheet" href="/static/cosmetics.css?v=22">\n</head>');
         }
-        if (!body.includes('src="/static/cosmetics-global.js?v=21"')) {
+        if (!body.includes('src="/static/cosmetics-global.js?v=22"')) {
           body = body.replace(/<\/body\s*>/i,
-            '<script defer src="/static/cosmetics-global.js?v=21"></script>\n</body>');
+            '<script defer src="/static/cosmetics-global.js?v=22"></script>\n</body>');
         }
       }
       return originalSend(body);
