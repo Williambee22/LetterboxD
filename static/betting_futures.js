@@ -1,5 +1,5 @@
 'use strict';
-(()=>{const root=document.getElementById('pb-futures');if(!root)return;const admin=root.dataset.admin==='1';
+(()=>{const root=document.getElementById('pb-futures');if(!root||root.dataset.futuresInitialized==='1')return;root.dataset.futuresInitialized='1';const admin=root.dataset.admin==='1';
 if(!admin){
  const layout=document.querySelector('.pb-app-layout');
  if(layout){
@@ -12,7 +12,27 @@ if(!admin){
 }
 const api=admin?'/api/admin/futures':'/api/futures';let state=null,busy=false,seq=0;const labels={far_less:'More than 0.300 less',mid_less:'More than 0.200 less',less:'Less',more:'More',mid_more:'More than 0.200 more',far_more:'More than 0.300 more'};const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};const fmt=v=>v==null?'—':Number(v).toFixed(3);const odds=v=>(v>0?'+':'')+v;const gems=v=>Number(v||0).toLocaleString();const date=v=>v?new Date(v*1000).toLocaleString():'—';const head=make('div',null,'pf-head');head.append(make('h2','Finals Winning Score'));const season=make('select');const yr=new Date().getFullYear();for(let y=yr+1;y>=Math.max(2022,yr-3);y--){const o=make('option',y);o.value=y;season.append(o)}season.value=String(new Date().getMonth()>=8?yr+1:yr);head.append(season);root.append(head);const body=make('div');const message=make('p',null,'pf-message');message.setAttribute('aria-live','polite');root.append(message,body);const stake=make('input');stake.type='number';stake.min='1';stake.step='1';stake.value='100';const fetchJson=async(url,options)=>{const r=await fetch(url,{credentials:'same-origin',cache:'no-store',...options});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d};const post=(url,data)=>fetchJson(url,{method:'POST',headers:{'Content-Type':'application/json','X-Futures-CSRF':state.csrf},body:JSON.stringify({...data,season:Number(season.value)})});const row=(a,b)=>{const e=make('div',null,'pf-row');e.append(make('span',a),make('strong',b));return e};
 function table(title,headers,rows){const box=make('section',null,'pf-table');box.append(make('h3',title));const t=make('table');const tr=make('tr');for(const h of headers)tr.append(make('th',h));const th=make('thead');th.append(tr);t.append(th);const tb=make('tbody');for(const cells of rows){const r=make('tr');for(const c of cells)r.append(make('td',c));tb.append(r)}t.append(tb);box.append(t);return box}
-function render(){body.replaceChildren();if(!state)return;const s=state;body.append(make('div',s.status.replaceAll('_',' ').toUpperCase(),'pf-status'));if(s.status==='awaiting_schedule'){body.append(make('p',s.message));return}const grid=make('div',null,'pf-summary');for(const [a,b] of [['Projected winning score',fmt(s.line)],['Market opens',date(s.open_ts)],['Market closes',date(s.close_ts)],['Verified winning score',fmt(s.actual)]]){const k=make('div');k.append(make('small',a),make('strong',b));grid.append(k)}if(admin){for(const [a,b] of [['Raw model projection',fmt(s.projection?.rawLine??s.line)],['Persistent adjustment',fmt(s.projection_adjustment)]]){const k=make('div');k.append(make('small',a),make('strong',b));grid.append(k)}}body.append(grid);if(s.line==null)body.append(make('p','Not enough historical Finals data to publish a line.'));if(!admin){const controls=make('label','Gems to wager ');stake.max=String(s.max_stake);controls.append(stake);body.append(controls)}const opts=make('div',null,admin?'pf-options':'bt-choices pf-four-choices');
+function render(){body.replaceChildren();if(!state)return;const s=state;body.append(make('div',s.status.replaceAll('_',' ').toUpperCase(),'pf-status'));if(s.status==='awaiting_schedule'){body.append(make('p',s.message));return}const grid=make('div',null,'pf-summary');for(const [a,b] of [['Projected winning score',fmt(s.line)],['Market opens',date(s.open_ts)],['Market closes',date(s.close_ts)],['Verified winning score',fmt(s.actual)]]){const k=make('div');k.append(make('small',a),make('strong',b));grid.append(k)}if(admin){for(const [a,b] of [['Raw model projection',fmt(s.projection?.rawLine??s.line)],['Persistent adjustment',fmt(s.projection_adjustment)]]){const k=make('div');k.append(make('small',a),make('strong',b));grid.append(k)}}body.append(grid);
+ if(admin){
+   if(s.manual_open_ts)body.append(make('p','Manually opened '+date(s.manual_open_ts)+'. Original scheduled opening: '+date(s.scheduled_open_ts)+'.','pf-message'));
+   if(s.status==='scheduled'||s.status==='paused'){
+     const early=Date.now()/1000<s.scheduled_open_ts;
+     const open=make('button',early?'Open Final Score betting now':'Resume Final Score betting now');
+     open.type='button';
+     open.disabled=s.line==null||busy;
+     open.onclick=async()=>{
+       if(busy||!confirm('Open Final Score betting for '+s.season+' now? The automatic closing date stays the same.'))return;
+       busy=true;open.disabled=true;season.disabled=true;
+       try{await post('/api/admin/futures/open',{});message.textContent='Final Score betting is open.'}
+       catch(e){message.textContent=e.message}
+       finally{busy=false;season.disabled=false;await load()}
+     };
+     const controls=make('div',null,'pf-row');
+     controls.append(open,make('small',s.line==null?'Waiting for a projected score.':'Opens this season only. Other events are unaffected.'));
+     body.append(controls);
+   }
+ }
+ if(s.line==null)body.append(make('p','Not enough historical Finals data to publish a line.'));if(!admin){const controls=make('label','Gems to wager ');stake.max=String(s.max_stake);controls.append(stake);body.append(controls)}const opts=make('div',null,admin?'pf-options':'bt-choices pf-four-choices');
 if(!admin&&s.line!=null){const card=make('article',null,'bt-card pf-market-card');const h=make('div',null,'bt-card-head');h.append(make('span',`${s.season} DCI WORLD CHAMPIONSHIPS`),make('strong','OVERALL'));const feature=make('div',null,'bt-card-feature');feature.append(make('div','★','bt-corp-symbol'));const value=make('div',null,'bt-line');value.append(make('strong',fmt(s.line)));card.append(h,feature,make('div','Finals Winning Score','bt-corps'),make('div','Projected winning score','bt-caption'),value,opts);body.append(card)}
 for(const q of s.quotes||[]){
  if(admin){const e=make('div',null,'pf-option');e.append(make('strong',labels[q.choice]),make('small',`${q.choice.includes('less')?'Below':'Above'} ${fmt(q.threshold)}`),make('b',odds(q.odds),'pf-odds'),make('small',`${gems(q.wagered)} Gems wagered`));opts.append(e);continue}
