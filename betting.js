@@ -258,7 +258,7 @@ module.exports = function mountBetting(app, getConn) {
       return res.redirect(303,'/betsadmin?ok=1');
     }catch(e){return res.redirect(303,'/betsadmin?error='+encodeURIComponent(String(e.message||'Adjustment failed').slice(0,120)));}
   });
-  // Admin-only first-competition opening and read-only current projection monitor.
+  // Admin-only competition opening and read-only current projection monitor.
   app.get('/betsadmin/lines',adminLogin,admin,(req,res,next)=>{
     try {withDb(db=>{
       bettingAdmin.init(db);
@@ -340,8 +340,8 @@ module.exports = function mountBetting(app, getConn) {
     const eventId=String(req.body?.event_id||'');
     if(!/^[a-zA-Z0-9_-]{1,120}$/.test(eventId))return res.sendStatus(400);
     try {
-      const result=withDb(db=>db.transaction(()=>bettingAdmin.openFirstCompetition(db,eventId,req.session.uid))());
-      return res.redirect(303,'/betsadmin/lines?event_id='+encodeURIComponent(eventId)+'&ok='+encodeURIComponent(result.already_open?'Event was already manually opened.':'Betting opened for the season opener.'));
+      const result=withDb(db=>db.transaction(()=>bettingAdmin.openCompetition(db,eventId,req.session.uid))());
+      return res.redirect(303,'/betsadmin/lines?event_id='+encodeURIComponent(eventId)+'&ok='+encodeURIComponent(result.already_open?'Betting is already open.':'Betting opened for this competition.'));
     } catch(e) {
       return res.redirect(303,'/betsadmin/lines?event_id='+encodeURIComponent(eventId)+'&error='+encodeURIComponent(String(e.message||e).slice(0,180)));
     }

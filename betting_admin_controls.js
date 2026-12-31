@@ -24,23 +24,26 @@ function seasonOpener(db,event) {
     ORDER BY COALESCE(d.local_date,date(e.start_ts,'unixepoch')), e.start_ts IS NULL,e.start_ts,e.id LIMIT 1`).get(event.season);
   return first?.id === event.id;
 }
-function openFirstCompetition(db,eventId,adminId) {
+function openCompetition(db,eventId,adminId) {
   init(db);
   const id=String(eventId||'');
   const uid=Number(adminId);
   if (!Number.isSafeInteger(uid)||uid<=0) throw Error('Invalid administrator.');
   const event=db.prepare('SELECT * FROM pb_betting_events WHERE id=?').get(id);
-  if (!event || !seasonOpener(db,event)) throw Error('Only the first scheduled DCI competition of a season can be manually opened.');
+  if (!event || event.source_url?.startsWith('https://www.dci.org/') !== true) throw Error('Select an imported official DCI competition.');
   if (event.status!=='scheduled'||event.start_ts==null||event.start_ts<=Math.floor(Date.now()/1000)) throw Error('Competition must have an official future start time before betting can open.');
   const lineup=db.prepare('SELECT lineup_json FROM pb_dci_event_sources WHERE event_id=?').get(id);
   let participantCount=0;
   try {const entries=JSON.parse(lineup?.lineup_json||'[]');participantCount=Array.isArray(entries)?entries.length:0;} catch {}
   if (!participantCount) throw Error('Import the official lineup before manually opening betting.');
+  if (db.prepare('SELECT 1 FROM pb_betting_no_score_events WHERE event_id=?').get(id)) throw Error('This competition has been marked NOT SCORED.');
   const count=db.prepare("SELECT count(*) AS n FROM pb_betting_markets WHERE event_id=? AND status='active'").get(id).n;
   if (!count) throw Error('Generate and review the event lines before manually opening betting.');
   const existing=db.prepare('SELECT opened_ts FROM pb_betting_manual_open WHERE event_id=?').get(id);
   if (existing) return {already_open:true,opened_ts:existing.opened_ts,event};
   const now=Math.floor(Date.now()/1000);
+  // Do not create a redundant override once the normal window is open.
+  if (openingForEvent(db,event)<=now) return {already_open:true,opened_ts:openingForEvent(db,event),event};
   db.prepare('INSERT INTO pb_betting_manual_open(event_id,opened_ts,opened_by) VALUES(?,?,?)').run(id,now,uid);
   return {already_open:false,opened_ts:now,event};
 }
@@ -110,4 +113,4 @@ function refreshUnopenedSeason(db,season) {
   }
   return updated;
 }
-module.exports={init,seasonOpener,openFirstCompetition,projections,preview,officialEventDate,refreshUnopenedSeason};
+module.exports={init,seasonOpener,openCompetition,openFirstCompetition:openCompetition,projections,preview,officialEventDate,refreshUnopenedSeason};
