@@ -86,15 +86,15 @@ select{max-width:min(100%,850px)}.stats{display:flex;flex-wrap:wrap;gap:12px}.st
 </div>
 <% if(selected.start_ts==null){%><p>Official start time not yet announced. These are <strong>preseason / current model estimates only</strong>. Wagers and market publishing remain disabled until an official start time is imported.</p>
 <%}else{%><p>Current betting window opens: <%=new Date(opening*1000).toLocaleString()%>.</p><%}%>
-<% if(isOpener){%>
-<p><span class="tag">Season's first DCI competition</span> — the admin may open this event earlier than normal once DCI publishes its official time.</p>
-<% if(selected.start_ts!=null && !manualOpen && now<selected.start_ts && now<opening){%>
-<form action="/betsadmin/lines/open" method="post" onsubmit="return confirm('Open betting for this season opener immediately? This cannot be undone.');">
+<% if(isOpener){%><p><span class="tag">Season's first DCI competition</span></p><%}%>
+<% if(manualOpen){%>
+<p>Manually opened by an administrator on <%=new Date(manualOpen.opened_ts*1000).toLocaleString()%>.</p>
+<% }else if(selected.start_ts!=null && now<selected.start_ts && now<opening && !selected.not_scored){%>
+<form action="/betsadmin/lines/open" method="post" onsubmit="return confirm('Open betting for this competition immediately? All eligible lines will be available.');">
 <input type="hidden" name="csrf" value="<%=csrf%>"><input type="hidden" name="event_id" value="<%=selected.id%>">
-<button type="submit">Open betting now</button></form>
-<small>Requires an imported official lineup and at least one active posted line.</small>
-<%}else if(manualOpen){%><p>Manually opened by an administrator on <%=new Date(manualOpen.opened_ts*1000).toLocaleString()%>.</p><%}%>
-<%}%>
+<button type="submit" <%=markets.some(m=>m.status==='active')?'':'disabled'%>>Open betting now</button></form>
+<small>Requires an imported official lineup and at least one active posted line. Previous-day score holds and the official closing time still apply.</small>
+<% } %>
 </div>
 <div class="card">
 <h2>Staff change — opening strength and seasonal growth</h2>

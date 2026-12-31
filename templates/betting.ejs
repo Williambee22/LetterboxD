@@ -9,6 +9,7 @@
   <title>GEM Bets</title>
 
   <link rel="stylesheet" href="/static/betting.css">
+  <link rel="stylesheet" href="/static/betting_futures.css?v=2">
   <link rel="icon" type="image/png" href="/static/logo.png"/>
   <style>
     /* Center the single navigation link without changing the rest of the header. */
@@ -644,6 +645,8 @@
     const MARKETS = <%- JSON.stringify(markets).replace(/</g, '\\u003c') %>;
   </script>
 
+  <section id="pb-futures" data-admin="0" aria-label="Finals Winning Score" hidden></section>
+  <script defer src="/static/betting_futures.js?v=20261231-manual-open"></script>
   <script src="/static/betting.js?v=20261126-daily-fix"></script>
 
   <script>
