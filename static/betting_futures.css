@@ -4,3 +4,38 @@
 
 #pb-futures .pf-four-choices{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(max-width:760px){#pb-futures .pf-four-choices{grid-template-columns:repeat(3,minmax(0,1fr))}#pb-futures .pf-four-choices button:nth-child(3){border-right:0}#pb-futures .pf-four-choices button:nth-child(n+4){border-top:1px solid #45404e}}
+
+/* Compact Final Score page */
+#pb-futures.pf-standalone {
+    max-width: 900px;
+    margin: 20px auto 40px;
+}
+
+/* Remove the star bubble and its reserved space */
+#pb-futures.pf-standalone .bt-card-feature {
+    display: none;
+}
+
+/* Reduce the betting card height */
+#pb-futures.pf-standalone .pf-market-card {
+    min-height: 0;
+}
+
+/* Compact the title and projected score */
+#pb-futures.pf-standalone .bt-corps {
+    margin-top: 12px;
+    font-size: 20px;
+}
+
+#pb-futures.pf-standalone .bt-line {
+    margin: 12px 0 20px;
+}
+
+#pb-futures.pf-standalone .bt-line strong {
+    font-size: 52px;
+}
+
+/* Smaller betting options */
+#pb-futures.pf-standalone .pf-four-choices button {
+    min-height: 80px;
+}
